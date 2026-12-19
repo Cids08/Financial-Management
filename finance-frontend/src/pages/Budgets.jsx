@@ -9,6 +9,7 @@ import KpiValue from '../components/KpiValue'
 import { TableSkeleton } from '../components/LoadingSkeleton'
 import ResponsiveTable from '../components/ResponsiveTable'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Search, Plus, Pencil, Archive, RotateCcw, PiggyBank, TrendingDown, Building2, Info, Printer,
   CheckCircle2, XCircle, Clock, AlertTriangle, Paperclip, Loader2,
@@ -159,6 +160,7 @@ function ApprovalBadge({ status }) {
 }
 
 export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transactions', 'Budgets'] }) {
+  const navigate = useNavigate()
   const {
     budgets, meta, stats, loading, saving, error,
     fetchBudgets, fetchStats, createBudget, updateBudget,
@@ -254,9 +256,8 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
   // instead of previewed") is invisible until the modal is closed.
   const [viewNotice, setViewNotice] = useState('')
   const [codeIsAuto, setCodeIsAuto] = useState(true)
-
-  // ── Dedicated Utilization & Health Tracker State ──────────────────
-  const [activeTab, setActiveTab] = useState('budgets') // 'budgets' | 'tracker'
+  const [activeTab, setActiveTab] = useState('utilization') // register | utilization
+  const [showMoreFilters, setShowMoreFilters] = useState(false)
 
   const load = () => {
     fetchBudgets(
@@ -350,16 +351,15 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
       ? Number(stats.used)
       : Math.max(0, totalAlloc - (Number(stats?.remaining) || 0))
     const overallPct = totalAlloc > 0 ? Math.round((totalUsed / totalAlloc) * 1000) / 10 : 0
+    const overBudget = (budgets || []).filter((b) => !b.deleted_at && (Number(b.remaining_amount) < 0 || (Number(b.allocated_amount) > 0 && (Number(b.used_amount) / Number(b.allocated_amount)) * 100 >= Number(b.warning_percentage || 80)))).length
 
     return [
-      { key: 'total', label: 'Total Budgets', value: stats?.total ?? '—', icon: PiggyBank, iconBg: 'bg-primary/15', iconColor: 'text-primary-dark', isActive: activeTab === 'budgets' && statusFilter === 'all' && !showArchived, onClick: () => { setActiveTab('budgets'); setShowArchived(false); setStatusFilter('all') } },
-      { key: 'pending', label: 'Draft', value: stats?.pending ?? '—', icon: Clock, iconBg: 'bg-amber-50 dark:bg-amber-500/10', iconColor: 'text-amber-600 dark:text-amber-400', isActive: activeTab === 'budgets' && statusFilter === 'Draft', onClick: () => { setActiveTab('budgets'); setShowArchived(false); setStatusFilter('Draft') } },
-      { key: 'allocated', label: 'Total Allocated', value: stats?.allocated != null ? formatKpiCurrency(stats.allocated) : '—', fullValue: stats?.allocated != null ? formatCurrency(stats.allocated) : '—', icon: Building2, iconBg: 'bg-primary/10', iconColor: 'text-primary-dark', isActive: false, onClick: () => { setActiveTab('budgets'); setShowArchived(false); setStatusFilter('all') } },
-      { key: 'utilized', label: 'Operational usage', value: stats?.allocated != null ? formatKpiCurrency(totalUsed) : '—', subBadge: stats?.allocated != null ? `${overallPct}%` : null, fullValue: stats?.allocated != null ? `${formatCurrency(totalUsed)} (${overallPct}%)` : '—', icon: Activity, iconBg: overallPct >= 80 ? 'bg-amber-50 dark:bg-amber-500/10' : 'bg-primary/10', iconColor: overallPct >= 80 ? 'text-amber-600 dark:text-amber-400' : 'text-primary-dark', isActive: activeTab === 'tracker', onClick: () => { setActiveTab('tracker') } },
-      { key: 'remaining', label: 'Total Remaining', value: stats?.remaining != null ? formatKpiCurrency(stats.remaining) : '—', fullValue: stats?.remaining != null ? formatCurrency(stats.remaining) : '—', icon: TrendingDown, iconBg: 'bg-emerald-50 dark:bg-emerald-500/10', iconColor: 'text-emerald-600 dark:text-emerald-400', isActive: false, onClick: () => { setActiveTab('budgets'); setShowArchived(false); setStatusFilter('all') } },
-      { key: 'archived', label: 'Archived', value: stats?.archived ?? '—', icon: Archive, iconBg: 'bg-slate-100 dark:bg-slate-800', iconColor: 'text-slate-500 dark:text-slate-400', isActive: activeTab === 'budgets' && showArchived, onClick: () => { setActiveTab('budgets'); setShowArchived(true); setPage(1) } },
+      { key: 'allocated', label: 'Total Allocated', value: stats?.allocated != null ? formatKpiCurrency(stats.allocated) : '—', fullValue: stats?.allocated != null ? formatCurrency(stats.allocated) : '—', icon: Building2, iconBg: 'bg-primary/10', iconColor: 'text-primary-dark', isActive: activeTab === 'register' && statusFilter === 'all' && !showArchived, onClick: () => { setActiveTab('register'); setShowArchived(false); setStatusFilter('all') } },
+      { key: 'utilized', label: 'Used', value: stats?.allocated != null ? formatKpiCurrency(totalUsed) : '—', subBadge: stats?.allocated != null ? `${overallPct}%` : null, fullValue: stats?.allocated != null ? `${formatCurrency(totalUsed)} (${overallPct}%)` : '—', icon: Activity, iconBg: overallPct >= 80 ? 'bg-amber-50 dark:bg-amber-500/10' : 'bg-primary/10', iconColor: overallPct >= 80 ? 'text-amber-600 dark:text-amber-400' : 'text-primary-dark', isActive: activeTab === 'utilization', onClick: () => setActiveTab('utilization') },
+      { key: 'remaining', label: 'Remaining', value: stats?.remaining != null ? formatKpiCurrency(stats.remaining) : '—', fullValue: stats?.remaining != null ? formatCurrency(stats.remaining) : '—', icon: TrendingDown, iconBg: 'bg-emerald-50 dark:bg-emerald-500/10', iconColor: 'text-emerald-600 dark:text-emerald-400', isActive: false, onClick: () => { setActiveTab('utilization') } },
+      { key: 'risk', label: 'At Risk / Over', value: String(overBudget), icon: AlertTriangle, iconBg: overBudget > 0 ? 'bg-status-danger-bg' : 'bg-slate-100 dark:bg-slate-800', iconColor: overBudget > 0 ? 'text-status-danger' : 'text-muted', isActive: false, onClick: () => { setActiveTab('utilization') } },
     ]
-  }, [stats, statusFilter, showArchived, activeTab, privacyOn])
+  }, [stats, statusFilter, showArchived, privacyOn, activeTab, budgets])
 
   const validateDate = (field, value) => {
     if (!value) {
@@ -863,14 +863,13 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
   return (
     <div className="space-y-5 animate-fadeIn">
       <Breadcrumb items={crumbs} />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
-          <p className="mt-1 text-sm text-muted">Review allocations, spending and available balances by department and fiscal year.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Budget Monitoring</h1>
+          <p className="mt-1 text-sm text-muted">Monitor approved department budgets, utilization, and G/L actuals. New budget plans/emergency requests are submitted in Budget Requests.</p>
         </div>
         {canManageBudgets && (
-          <Button variant="primary" size="sm" icon={Plus} onClick={openAdd}>Add Budget</Button>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/transactions/budget-requests')}>Go to Budget Requests</Button>
         )}
       </div>
 
@@ -933,89 +932,60 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
         })}
       </div>
 
-      <div className="flex flex-wrap gap-1 border-b border-border" aria-label="Budget views">
-        {[['budgets', 'Budget register', Building2], ['tracker', 'Budget utilization', Activity]].map(([key, label, Icon]) => (
-          <button key={key} type="button" aria-pressed={activeTab === key} onClick={() => setActiveTab(key)} className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${activeTab === key ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}><Icon size={16} />{label}</button>
-        ))}
-      </div>
+      <div className="rounded-xl border border-border bg-surface shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3">
+          <div className="flex flex-wrap gap-1" aria-label="Budget monitoring views">
+            {[['utilization', 'Utilization & Health', Activity], ['register', 'Budget Register', Building2]].map(([key, label, Icon]) => (
+              <button key={key} type="button" aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}
+                className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${activeTab === key ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
+                <Icon size={16} />{label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => navigate('/transactions/budget-requests')} className="mr-1 text-xs font-medium text-primary hover:underline">Budget Plans / Requests</button>
+        </div>
 
-      {activeTab === 'budgets' && (
-        <div className="space-y-4 animate-fadeIn">
+        {activeTab === 'register' && (
+        <div className="space-y-4 p-4 animate-fadeIn">
           <div className={`${PANEL} ${PANEL_PAD}`}>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 items-end">
-              {/* Search */}
-              <div className="relative flex-1 min-w-0">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
+              <div className="relative min-w-0 md:col-span-2">
                 <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-muted">Search</label>
                 <div className="relative">
                   <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none z-10" />
-                  <input
-                    type="text"
-                    aria-label="Search budgets"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search by budget name or code..."
-                    className={`${INPUT} pl-9 pr-9`}
-                    style={{ ...INPUT_TEXT_STYLE, minWidth: 0 }}
-                    autoComplete="off"
-                  />
-                  {search && (
-                    <button type="button" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-border hover:text-ink transition-colors duration-150">
-                      <X size={13} />
-                    </button>
-                  )}
+                  <input type="text" aria-label="Search budgets" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} placeholder="Search budget name or code..." className={`${INPUT} pl-9 pr-9`} style={{ ...INPUT_TEXT_STYLE, minWidth: 0 }} autoComplete="off" />
+                  {search && <button type="button" onClick={() => { setSearch(''); setPage(1) }} className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-border hover:text-ink"><X size={13} /></button>}
                 </div>
               </div>
               <div className="min-w-0">
                 <label htmlFor="budget-fiscal-year" className={LABEL}>Fiscal year</label>
                 <select id="budget-fiscal-year" value={fiscalYearFilter} onChange={e => { setFiscalYearFilter(e.target.value); setPage(1) }} className={INPUT}>
                   <option value="all">All fiscal years</option>
-                  {Array.from({length: MAX_FISCAL_YEAR - 2000 + 1}, (_,i) => MAX_FISCAL_YEAR-i).map(year => <option key={year} value={year}>{year}</option>)}
+                  {Array.from({ length: MAX_FISCAL_YEAR - 2000 + 1 }, (_, i) => MAX_FISCAL_YEAR - i).map((year) => <option key={year} value={year}>{year}</option>)}
                 </select>
               </div>
-              {/* Status */}
               <div className="min-w-0">
                 <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-muted">Status</label>
                 <select aria-label="Budget status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className={INPUT} style={INPUT_TEXT_STYLE}>
                   <option value="all">All statuses</option>
-                  <option value="Draft">Draft / Pending approval</option>
-                  <option value="Active">Active / Approved</option>
-                  <option value="Cancelled">Cancelled / Rejected</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Active">Active</option>
+                  <option value="Cancelled">Cancelled</option>
                   <option value="Closed">Closed</option>
                 </select>
               </div>
-              {/* Date From */}
-              <div className="shrink-0">
-                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-muted">From</label>
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => { setDateFrom(e.target.value); setPage(1) }}
-                  max={dateTo || undefined}
-                  aria-label="Filter budget start date from"
-                  className={`${INPUT} scheme-light dark:scheme-dark`}
-                  style={{ ...INPUT_TEXT_STYLE, maxWidth: '100%' }}
-                />
-              </div>
-              {/* Date To */}
-              <div className="shrink-0">
-                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-muted">To</label>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => { setDateTo(e.target.value); setPage(1) }}
-                  min={dateFrom || undefined}
-                  aria-label="Filter budget end date to"
-                  className={`${INPUT} scheme-light dark:scheme-dark`}
-                  style={{ ...INPUT_TEXT_STYLE, maxWidth: '100%' }}
-                />
-              </div>
-              {/* Reset */}
-              {(search || statusFilter !== 'all' || fiscalYearFilter !== 'all' || hasDateFilter) && (
-                <div className="shrink-0">
-                  <Button variant="secondary" size="sm" icon={RotateCcw} iconPosition="left" onClick={() => { setSearch(''); setStatusFilter('all'); setFiscalYearFilter('all'); clearDateFilter(); setPage(1) }}>Reset</Button>
-                </div>
-              )}
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => setShowMoreFilters((v) => !v)} className="text-xs font-medium text-primary hover:underline">{showMoreFilters ? 'Hide filters' : 'More filters'}</button>
+              {(search || statusFilter !== 'all' || fiscalYearFilter !== 'all' || hasDateFilter || showArchived) && <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); setFiscalYearFilter('all'); clearDateFilter(); setShowArchived(false); setPage(1) }} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-ink"><X size={13} /> Clear</button>}
+            </div>
+            {showMoreFilters && (
+              <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-3 items-end">
+                <div><label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-muted">From</label><input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1) }} max={dateTo || undefined} aria-label="Filter budget start date from" className={`${INPUT} scheme-light dark:scheme-dark`} style={{ ...INPUT_TEXT_STYLE, maxWidth: '100%' }} /></div>
+                <div><label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wide text-muted">To</label><input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1) }} min={dateFrom || undefined} aria-label="Filter budget end date to" className={`${INPUT} scheme-light dark:scheme-dark`} style={{ ...INPUT_TEXT_STYLE, maxWidth: '100%' }} /></div>
+                <label className="inline-flex h-9 items-center gap-2 text-sm text-muted"><input type="checkbox" checked={showArchived} onChange={(e) => { setShowArchived(e.target.checked); setPage(1) }} />Show archived</label>
+              </div>
+            )}
           </div>
 
           {showArchived && (
@@ -1165,10 +1135,14 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
             />
           </div>
         </div>
-      )}
+        )}
 
-      {/* ── TAB 2: DEDICATED UTILIZATION & HEALTH TRACKER ─────────────── */}
-      {activeTab === 'tracker' && <BudgetComparisonReport onDetail={openDetail} onLedger={setLedgerTarget} onPrint={handlePrint} />}
+        {activeTab === 'utilization' && (
+          <div className="p-4 animate-fadeIn">
+            <BudgetComparisonReport onDetail={openDetail} onLedger={setLedgerTarget} onPrint={handlePrint} />
+          </div>
+        )}
+      </div>
 
       <Modal open={!!allocationTarget} onClose={() => { if (!allocationSaving) setAllocationTarget(null) }} title="Link budget to G/L accounts" size="xl" footer={<><Button variant="secondary" disabled={allocationSaving} onClick={() => setAllocationTarget(null)}>Cancel</Button><Button loading={allocationSaving} onClick={async () => {
         setAllocationSaving(true); setAllocationError('')

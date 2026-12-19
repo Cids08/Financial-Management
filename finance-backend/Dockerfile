@@ -17,6 +17,7 @@ RUN { \
     echo "pm.start_servers = 4"; \
     echo "pm.min_spare_servers = 2"; \
     echo "pm.max_spare_servers = 6"; \
+    echo "pm.max_requests = 500"; \
     echo "pm.process_idle_timeout = 10s"; \
 } > /usr/local/etc/php-fpm.d/zzz-tuning.conf
 

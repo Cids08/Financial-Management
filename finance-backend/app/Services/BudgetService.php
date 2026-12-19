@@ -41,7 +41,7 @@ class BudgetService
             ->withCount(['supportingDocuments as supporting_documents_count'])
             // Eager-load the latest plan document per budget so
             // BudgetResource::plan_file_name doesn't query per row.
-            ->with(['supportingDocuments' => fn ($q) => $q->latest('uploaded_at')]);
+            ->with(['supportingDocuments' => fn ($q) => $q->latest('uploaded_at')->limit(1)]);
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);

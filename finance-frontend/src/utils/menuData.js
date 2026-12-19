@@ -49,7 +49,8 @@ export const menuData = [
   { id: 'accounting', label: 'Accounting & Planning', icon: BookOpen, children: [
       { id: 'general-ledger', label: 'General Ledger', icon: BookText, path: '/accounting/general-ledger', permission: 'general-ledger.view' },
       { id: 'chart-of-accounts', label: 'Chart of Accounts', icon: Network, path: '/master-data/chart-of-accounts', permission: 'chart-of-accounts.manage' },
-      { id: 'budgets', label: 'Budgets', icon: PiggyBank, path: '/transactions/budgets', permission: 'budgets.view' },
+      { id: 'budget-requests', label: 'Budget Plans', icon: ClipboardList, path: '/transactions/budget-requests', permission: 'budgets.view' },
+      { id: 'budgets', label: 'Budget Monitoring', icon: PiggyBank, path: '/transactions/budgets', permission: 'budgets.view' },
       { id: 'tax', label: 'Tax Obligations', icon: Landmark, path: '/transactions/tax-obligations', permission: 'tax.view' },
   ] },
   { id: 'insights', label: 'Reports & Insights', icon: FileBarChart, children: [

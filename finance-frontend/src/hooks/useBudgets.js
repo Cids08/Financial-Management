@@ -56,6 +56,8 @@ export function useBudgets() {
   const fetchBudgets = useCallback(async (filters = {}, page = 1, perPage = 20) => {
     setLoading(true)
     setError(null)
+    listRequestId.current += 1
+    const requestId = listRequestId.current
     try {
       const params = new URLSearchParams()
       if (filters.status) params.set('status', filters.status)
@@ -67,9 +69,6 @@ export function useBudgets() {
       if (filters.date_to) params.set('date_to', filters.date_to)
       params.set('per_page', perPage)
       params.set('page', page)
-
-      listRequestId.current += 1
-      const requestId = listRequestId.current
 
       const res = await apiFetch(`/api/budgets?${params.toString()}`)
       const json = await res.json()

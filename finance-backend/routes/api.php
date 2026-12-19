@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\CollectionController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\BudgetController;
 use App\Http\Controllers\Api\DisbursementController;
+use App\Http\Controllers\Api\BudgetRequestController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\PermanentDeleteController;
@@ -410,6 +411,23 @@ Route::middleware(['auth:sanctum', 'require.password.change'])->group(function (
     });
 
     // Budgets
+    Route::prefix('budget-requests')->group(function () {
+        Route::get('/stats', [BudgetRequestController::class, 'stats'])->middleware('permission:budgets.view');
+        Route::get('/', [BudgetRequestController::class, 'index'])->middleware('permission:budgets.view');
+        Route::post('/sync', [BudgetRequestController::class, 'sync'])->middleware('permission:budgets.manage');
+        Route::post('/', [BudgetRequestController::class, 'store'])->middleware('permission:budgets.manage');
+        Route::get('/{budgetRequest}', [BudgetRequestController::class, 'show'])->middleware('permission:budgets.view');
+        Route::put('/{budgetRequest}', [BudgetRequestController::class, 'update'])->middleware('permission:budgets.manage');
+        Route::post('/{budgetRequest}/plan', [BudgetRequestController::class, 'uploadPlan'])->middleware('permission:budgets.manage');
+        Route::get('/{budgetRequest}/plan', [BudgetRequestController::class, 'downloadPlan'])->middleware('permission:budgets.view');
+        Route::get('/{budgetRequest}/plan/view', [BudgetRequestController::class, 'viewPlan'])->middleware('permission:budgets.view');
+        Route::patch('/{budgetRequest}/under-review', [BudgetRequestController::class, 'markUnderReview'])->middleware('permission:budgets.approve');
+        Route::patch('/{budgetRequest}/review', [BudgetRequestController::class, 'review'])->middleware('permission:budgets.approve');
+        Route::patch('/{budgetRequest}/approve', [BudgetRequestController::class, 'approve'])->middleware('permission:budgets.approve');
+        Route::patch('/{budgetRequest}/archive', [BudgetRequestController::class, 'archive'])->middleware('permission:budgets.manage');
+        Route::patch('/{budgetRequest}/restore', [BudgetRequestController::class, 'restore'])->middleware('permission:budgets.manage')->withTrashed();
+    });
+
     Route::prefix('budgets')->group(function () {
         Route::get('/allocation-accounts', [BudgetController::class, 'allocationAccounts'])->middleware('permission:budgets.manage');
         Route::put('/{budget}/account-allocations', [BudgetController::class, 'saveAllocations'])->middleware('permission:budgets.manage');

@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { PageSkeleton } from './components/LoadingSkeleton'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -9,36 +10,37 @@ import SingleTabSessionGuard from './components/SingleTabSessionGuard'
 import { CompanyProvider } from './context/CompanyContext'
 import { usePermissions } from './context/PermissionsContext'
 import DashboardLayout from './layouts/DashboardLayout'
-import DashboardRouter from './pages/DashboardRouter'
-import PlaceholderPage from './pages/PlaceholderPage'
-import Profile from './pages/Profile'
-import Notifications from './pages/Notifications'
-import Users from './pages/Users'
-import Roles from './pages/Roles'
-import Customers from './pages/Customers'
-import Suppliers from './pages/Suppliers'
-import Collectors from './pages/Collectors'
-import Departments from './pages/Departments'
-import CashAccounts from './pages/CashAccounts'
-import FixedAssets from './pages/FixedAssets'
-import ExpenseCategories from './pages/ExpenseCategories'
-import ChartOfAccounts from './pages/ChartOfAccounts'
-import Titles from './pages/Titles'
-import AccountsReceivable from './pages/AccountsReceivable'
-import Collections from './pages/Collections'
-import AccountsPayable from './pages/AccountsPayable'
-import Disbursements from './pages/Disbursements'
-import Budgets from './pages/Budgets'
-import Expenses from './pages/Expenses'
-import TaxObligations from './pages/Taxobligations'
-import Generalledger from './pages/Generalledger'
-import FinancialForecasting from './pages/FinancialForecasting'
-import AIRecommendations from './pages/AIRecommendations'
-import Reports from './pages/Reports'
-import AuditLogs from './pages/AuditLogs'
-import Settings from './pages/Settings'
-import Logout from './pages/Logout'
-import Login from './pages/Login'
+const DashboardRouter = lazy(() => import('./pages/DashboardRouter'))
+const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const Users = lazy(() => import('./pages/Users'))
+const Roles = lazy(() => import('./pages/Roles'))
+const Customers = lazy(() => import('./pages/Customers'))
+const Suppliers = lazy(() => import('./pages/Suppliers'))
+const Collectors = lazy(() => import('./pages/Collectors'))
+const Departments = lazy(() => import('./pages/Departments'))
+const CashAccounts = lazy(() => import('./pages/CashAccounts'))
+const FixedAssets = lazy(() => import('./pages/FixedAssets'))
+const ExpenseCategories = lazy(() => import('./pages/ExpenseCategories'))
+const ChartOfAccounts = lazy(() => import('./pages/ChartOfAccounts'))
+const Titles = lazy(() => import('./pages/Titles'))
+const AccountsReceivable = lazy(() => import('./pages/AccountsReceivable'))
+const Collections = lazy(() => import('./pages/Collections'))
+const AccountsPayable = lazy(() => import('./pages/AccountsPayable'))
+const Disbursements = lazy(() => import('./pages/Disbursements'))
+const Budgets = lazy(() => import('./pages/Budgets'))
+const BudgetRequests = lazy(() => import('./pages/BudgetRequests'))
+const Expenses = lazy(() => import('./pages/Expenses'))
+const TaxObligations = lazy(() => import('./pages/Taxobligations'))
+const Generalledger = lazy(() => import('./pages/Generalledger'))
+const FinancialForecasting = lazy(() => import('./pages/FinancialForecasting'))
+const AIRecommendations = lazy(() => import('./pages/AIRecommendations'))
+const Reports = lazy(() => import('./pages/Reports'))
+const AuditLogs = lazy(() => import('./pages/AuditLogs'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Logout = lazy(() => import('./pages/Logout'))
+const Login = lazy(() => import('./pages/Login'))
 
 /** Settings only has settings.manage forms  -  staff/collector get bounced to
  *  My Profile instead of a page that would render as an empty shell. */
@@ -54,6 +56,7 @@ export default function App() {
       <AuthExpiredListener />
       <SingleTabSessionGuard />
       <MustChangePasswordListener />
+      <Suspense fallback={<PageSkeleton />}>
       <Routes>
       {/* Standalone  -  no sidebar/header/footer chrome */}
       {/* Login is the landing page */}
@@ -177,9 +180,14 @@ export default function App() {
               routes/api.php enforces them server-side. It MUST be gated here
               like its siblings, otherwise a user without budgets.view can
               reach the page shell and hit 403'd API calls. */}
+          <Route path="/transactions/budget-requests" element={
+            <RequirePermission permission="budgets.view">
+              <BudgetRequests crumbs={['Financial Transactions', 'Budget Plans']} />
+            </RequirePermission>
+          } />
           <Route path="/transactions/budgets" element={
             <RequirePermission permission="budgets.view">
-              <Budgets crumbs={['Financial Transactions', 'Budgets']} />
+              <Budgets crumbs={['Financial Transactions', 'Budget Monitoring']} />
             </RequirePermission>
           } />
           <Route path="/transactions/expenses" element={
@@ -247,7 +255,8 @@ export default function App() {
 
       {/* Fallback: unknown routes go to login */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+      </Suspense>
     </>
   )
 }

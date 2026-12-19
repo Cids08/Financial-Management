@@ -160,35 +160,39 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
               Workspace
             </p>
             {permissionsError && <div role="alert" className="mb-3 rounded-lg border border-sidebar-muted/30 p-3 text-xs text-sidebar-ink"><p>Navigation could not load.</p><button type="button" onClick={reloadPermissions} className="mt-2 font-semibold text-primary">Retry</button></div>}
-            <ul className="space-y-1">
-              {permissionsLoading ? menuData.filter(item => !FOOTER_IDS.includes(item.id)).map(item => {
-                const pendingItems = item.children ? [] : [item]
-                return <li key={item.id} aria-busy="true" className={item.children ? 'pt-4 mt-3 border-t border-sidebar-border' : ''}>
-                  {item.children && <p className={'px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-muted ' + (collapsed ? 'lg:hidden' : '')}>{item.label}</p>}
-                  <ul className="space-y-1">{pendingItems.map(entry => <li key={entry.id}>
-                    <div aria-disabled="true" className={'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-sidebar-muted ' + (collapsed ? 'lg:justify-center lg:px-0' : '')}>
-                      <entry.icon size={17} strokeWidth={1.8} className="shrink-0" />
-                      <span className={'truncate ' + (collapsed ? 'lg:hidden' : '')}>{entry.label}</span>
+            {permissionsLoading ? (
+              <ul className="space-y-1" aria-label="Loading navigation" aria-busy="true">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <li key={i}>
+                    <div className={`flex items-center gap-3 rounded-xl px-3 py-3 ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}>
+                      <span className="skeleton h-5 w-5 shrink-0 rounded-md" />
+                      <span className={`skeleton h-3 rounded ${collapsed ? 'lg:hidden' : ''}`} style={{ width: `${56 + (i % 3) * 14}%` }} />
                     </div>
-                  </li>)}</ul>
-                </li>
-              }) : searchedItems.map((item) => (
-                <SidebarItem
-                  key={item.id}
-                  item={item}
-                  groupOpen={!!term || openGroup === item.id}
-                  onToggleGroup={() => {
-                    if (collapsed && !mobileOpen) { onToggleCollapse(); setOpenGroup(item.id); return }
-                    if (term) { setMenuSearch(''); setOpenGroup(item.id); return }
-                    setOpenGroup(current => current === item.id ? null : item.id)
-                  }}
-                  collapsed={collapsed}
-                  onNavigate={() => { setMenuSearch(''); onCloseMobile?.() }}
-                  badge={item.id === 'notifications' ? unreadCount : undefined}
-                />
-              ))}
-            </ul>
-            {!permissionsLoading && searchedItems.length === 0 && <p role="status" className="px-3 py-6 text-xs text-sidebar-muted">No menu items match your search.</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <>
+                <ul className="space-y-1">
+                  {searchedItems.map((item) => (
+                    <SidebarItem
+                      key={item.id}
+                      item={item}
+                      groupOpen={!!term || openGroup === item.id}
+                      onToggleGroup={() => {
+                        if (collapsed && !mobileOpen) { onToggleCollapse(); setOpenGroup(item.id); return }
+                        if (term) { setMenuSearch(''); setOpenGroup(item.id); return }
+                        setOpenGroup(current => current === item.id ? null : item.id)
+                      }}
+                      collapsed={collapsed}
+                      onNavigate={() => { setMenuSearch(''); onCloseMobile?.() }}
+                      badge={item.id === 'notifications' ? unreadCount : undefined}
+                    />
+                  ))}
+                </ul>
+                {searchedItems.length === 0 && <p role="status" className="px-3 py-6 text-xs text-sidebar-muted">No menu items match your search.</p>}
+              </>
+            )}
           </nav>
 
           {/* Scroll-down indicator */}
