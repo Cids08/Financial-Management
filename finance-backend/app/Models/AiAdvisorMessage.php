@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AiAdvisorMessage extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use HasFactory;
 
     protected $fillable = [

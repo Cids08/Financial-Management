@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FinancialForecast extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use SoftDeletes;
 
     protected $fillable = [

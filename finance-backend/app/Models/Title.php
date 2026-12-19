@@ -10,6 +10,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Title extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use HasFactory, SoftDeletes;
 
     protected $fillable = [

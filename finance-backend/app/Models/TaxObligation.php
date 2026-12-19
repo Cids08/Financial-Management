@@ -13,6 +13,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class TaxObligation extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use HasFactory, SoftDeletes;
 
     protected $fillable = [

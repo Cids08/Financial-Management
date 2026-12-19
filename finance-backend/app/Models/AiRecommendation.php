@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AiRecommendation extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use SoftDeletes;
 
     protected $table = 'ai_recommendations';

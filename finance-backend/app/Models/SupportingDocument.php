@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class SupportingDocument extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     protected $fillable = [
         'reference_type',
         'reference_id',

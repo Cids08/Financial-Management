@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Permission extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.security', parent::getConnectionName());
+    }
+
     use SoftDeletes;
 
     protected $fillable = [

@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Auth;
 
 class Expense extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use HasFactory, SoftDeletes;
 
     // Business-status constants — adjust if your actual enum values differ.

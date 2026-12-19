@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Notification extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.security', parent::getConnectionName());
+    }
+
     use HasFactory;
 
     protected $fillable = [

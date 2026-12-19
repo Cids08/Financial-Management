@@ -14,6 +14,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class Setting extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     protected $table = 'settings';
 
     /**

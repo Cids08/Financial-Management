@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Role extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.security', parent::getConnectionName());
+    }
+
     use SoftDeletes;
 
     protected $fillable = [

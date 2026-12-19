@@ -12,6 +12,11 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.security', parent::getConnectionName());
+    }
+
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     protected const SUPER_ADMIN_ROLE = 'super-admin';

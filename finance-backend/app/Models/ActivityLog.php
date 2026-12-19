@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ActivityLog extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.security', parent::getConnectionName());
+    }
+
     protected $fillable = ['user_id', 'activity', 'module', 'ip_address'];
 
     public function user(): BelongsTo

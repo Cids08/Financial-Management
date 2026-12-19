@@ -160,7 +160,7 @@ class BudgetRequestService
             throw ValidationException::withMessages(['plan' => 'Attach the department budget plan before approval.']);
         }
 
-        return DB::transaction(function () use ($request, $budgetData, $userId) {
+        return DB::connection(config('database_domains.budget'))->transaction(function () use ($request, $budgetData, $userId) {
             $locked = BudgetRequest::query()->lockForUpdate()->findOrFail($request->id);
             if (! $locked->isReviewable()) {
                 throw ValidationException::withMessages(['status' => 'This request has already been finalized.']);

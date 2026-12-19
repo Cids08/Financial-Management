@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class BudgetAccountAllocation extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     protected $fillable = ['budget_id', 'account_id', 'allocated_amount'];
     protected $casts = ['allocated_amount' => 'decimal:2'];
 

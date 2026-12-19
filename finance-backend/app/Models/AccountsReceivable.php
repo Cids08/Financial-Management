@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class AccountsReceivable extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use SoftDeletes;
 
     protected $table = 'accounts_receivable';

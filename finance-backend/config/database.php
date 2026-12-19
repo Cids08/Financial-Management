@@ -104,6 +104,75 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Microservice/bounded-context DB connections.
+        // Defaults point to the primary DB so nothing changes until envs are set.
+        // Move a domain only when it owns its tables and has no cross-DB FK/transaction needs.
+        'pgsql_reporting' => [
+            'driver' => 'pgsql',
+            'read' => [
+                'host' => [env('REPORTING_DB_READ_HOST', env('REPORTING_DB_HOST', env('DB_HOST', '127.0.0.1')))],
+            ],
+            'write' => [
+                'host' => [env('REPORTING_DB_HOST', env('DB_HOST', '127.0.0.1'))],
+            ],
+            'sticky' => true,
+            'url' => env('REPORTING_DB_URL', env('DB_URL')),
+            'port' => env('REPORTING_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('REPORTING_DB_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('REPORTING_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('REPORTING_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('REPORTING_DB_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
+        'pgsql_budget' => [
+            'driver' => 'pgsql',
+            'url' => env('BUDGET_DB_URL', env('DB_URL')),
+            'host' => env('BUDGET_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('BUDGET_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('BUDGET_DB_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('BUDGET_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('BUDGET_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('BUDGET_DB_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
+        'pgsql_security' => [
+            'driver' => 'pgsql',
+            'url' => env('SECURITY_DB_URL', env('DB_URL')),
+            'host' => env('SECURITY_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('SECURITY_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('SECURITY_DB_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('SECURITY_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('SECURITY_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('SECURITY_DB_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
+        'pgsql_finance' => [
+            'driver' => 'pgsql',
+            'url' => env('FINANCE_DB_URL', env('DB_URL')),
+            'host' => env('FINANCE_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('FINANCE_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('FINANCE_DB_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('FINANCE_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('FINANCE_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('FINANCE_DB_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

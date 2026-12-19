@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class BudgetRequest extends Model
 {
     use SoftDeletes;
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
 
     public const STATUS_SUBMITTED = 'Submitted';
     public const STATUS_UNDER_REVIEW = 'Under Review';

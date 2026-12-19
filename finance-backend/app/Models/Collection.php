@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Auth;
 
 class Collection extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use HasFactory, SoftDeletes;
 
     // Status constants — 'Voided' is intentionally absent. The frontend's

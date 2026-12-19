@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Budget extends Model
 {
     use SoftDeletes;
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
 
     // Mirrors the DB-level budgets_status_check constraint exactly — these
     // are the only four legal values, there is no separate approval_status

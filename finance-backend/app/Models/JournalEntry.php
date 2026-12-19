@@ -22,6 +22,11 @@ use Illuminate\Support\Carbon;
  */
 class JournalEntry extends Model
 {
+    public function getConnectionName()
+    {
+        return config('database_domains.finance', parent::getConnectionName());
+    }
+
     use SoftDeletes;
 
     protected $fillable = [

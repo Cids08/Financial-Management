@@ -147,7 +147,7 @@ class BudgetService
 
         $allocations = app(BudgetGlService::class)->validateAllocations($data['account_allocations'] ?? [], (string) $data['allocated_amount']);
         unset($data['account_allocations']);
-        return DB::transaction(function () use ($data, $userId, $allocations) {
+        return DB::connection(config('database_domains.budget'))->transaction(function () use ($data, $userId, $allocations) {
             $budget = Budget::create([
                 ...$data, 'used_amount' => 0, 'remaining_amount' => $data['allocated_amount'],
                 'status' => 'Draft', 'created_by' => $userId,
@@ -169,7 +169,7 @@ class BudgetService
         }
 
         $allocations = app(BudgetGlService::class)->validateAllocations($data['account_allocations'] ?? [], (string) $data['allocated_amount']);
-        return DB::transaction(function () use ($budget, $data, $allocations) {
+        return DB::connection(config('database_domains.budget'))->transaction(function () use ($budget, $data, $allocations) {
             $budget = Budget::query()->lockForUpdate()->findOrFail($budget->id);
             if ($budget->status !== 'Draft') throw ValidationException::withMessages(['status' => 'Only a Draft budget can be edited.']);
             $budget->accountAllocations()->delete();
@@ -219,7 +219,7 @@ class BudgetService
             throw ValidationException::withMessages(['plan' => 'This budget cannot be approved until a budget plan is attached.']);
         }
 
-        return DB::transaction(function () use ($budget, $approverId) {
+        return DB::connection(config('database_domains.budget'))->transaction(function () use ($budget, $approverId) {
             $budget = Budget::query()->lockForUpdate()->findOrFail($budget->id);
             if ($budget->status !== 'Draft') throw ValidationException::withMessages(['status' => 'Only a Draft budget can be approved.']);
             app(BudgetGlService::class)->assertReady($budget);
@@ -239,7 +239,7 @@ class BudgetService
             throw ValidationException::withMessages(['status' => 'Only a Draft budget can be rejected.']);
         }
 
-        return DB::transaction(function () use ($budget, $approverId, $reason) {
+        return DB::connection(config('database_domains.budget'))->transaction(function () use ($budget, $approverId, $reason) {
             // 'Rejected' is not a legal status value — Cancelled is the
             // closest match per budgets_status_check.
             $budget->update([
