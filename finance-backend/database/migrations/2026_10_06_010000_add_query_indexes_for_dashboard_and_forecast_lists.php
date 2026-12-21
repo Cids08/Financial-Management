@@ -54,14 +54,14 @@ return new class extends Migration
             $table->index('email', 'customers_email_index');
         });
 
-        Schema::table('financial_forecasts', function (Blueprint $table) {
+        Schema::connection(config('database_domains.forecasting', config('database.default')))->table('financial_forecasts', function (Blueprint $table) {
             $table->index('generated_at', 'financial_forecasts_generated_at_index');
         });
     }
 
     public function down(): void
     {
-        Schema::table('financial_forecasts', function (Blueprint $table) {
+        Schema::connection(config('database_domains.forecasting', config('database.default')))->table('financial_forecasts', function (Blueprint $table) {
             $table->dropIndex('financial_forecasts_generated_at_index');
         });
 

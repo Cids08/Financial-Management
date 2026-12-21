@@ -11,94 +11,42 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('ai_recommendations', function (Blueprint $table) {
+        $conn = config('database_domains.ai', config('database.default'));
+        $crossDb = $conn !== config('database_domains.financial', config('database.default'));
+        $crossForecastDb = $conn !== config('database_domains.forecasting', config('database.default'));
 
-            /*
-            |--------------------------------------------------------------------------
-            | Primary Key
-            |--------------------------------------------------------------------------
-            */
+        Schema::connection($conn)->create('ai_recommendations', function (Blueprint $table) use ($crossDb, $crossForecastDb) {
 
             $table->id();
 
-            /*
-            |--------------------------------------------------------------------------
-            | Relationships
-            |--------------------------------------------------------------------------
-            */
+            if ($crossForecastDb) {
+                $table->unsignedBigInteger('forecast_id')->index();
+            } else {
+                $table->foreignId('forecast_id')->constrained('financial_forecasts')->cascadeOnDelete();
+            }
 
-            $table->foreignId('forecast_id')
-                ->constrained('financial_forecasts')
-                ->cascadeOnDelete();
-
-            /*
-            |--------------------------------------------------------------------------
-            | Recommendation Information
-            |--------------------------------------------------------------------------
-            */
-
-            $table->enum('category', [
-                'Revenue',
-                'Expense',
-                'Cash Flow',
-                'Budget'
-            ]);
-
-            $table->enum('priority', [
-                'Low',
-                'Medium',
-                'High',
-                'Critical'
-            ]);
-
+            $table->enum('category', ['Revenue', 'Expense', 'Cash Flow', 'Budget']);
+            $table->enum('priority', ['Low', 'Medium', 'High', 'Critical']);
             $table->text('summary');
-
             $table->longText('recommendation');
 
-            /*
-            |--------------------------------------------------------------------------
-            | AI Metrics
-            |--------------------------------------------------------------------------
-            */
-
             $table->decimal('confidence_score', 5, 2);
-
             $table->decimal('estimated_impact', 15, 2)->nullable();
 
-            /*
-            |--------------------------------------------------------------------------
-            | Audit
-            |--------------------------------------------------------------------------
-            */
-
-            $table->foreignId('generated_by')
-                ->nullable()
-                ->constrained('users')
-                ->nullOnDelete();
-
-            $table->foreignId('updated_by')
-                ->nullable()
-                ->constrained('users')
-                ->nullOnDelete();
+            if ($crossDb) {
+                $table->unsignedBigInteger('generated_by')->nullable()->index();
+                $table->unsignedBigInteger('updated_by')->nullable()->index();
+                $table->unsignedBigInteger('deleted_by')->nullable()->index();
+            } else {
+                $table->foreignId('generated_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->foreignId('deleted_by')->nullable()->constrained('users')->nullOnDelete();
+            }
 
             $table->timestamp('generated_at');
-
             $table->timestamps();
-
             $table->softDeletes();
 
-            $table->foreignId('deleted_by')
-                ->nullable()
-                ->constrained('users')
-                ->nullOnDelete();
-
-            /*
-            |--------------------------------------------------------------------------
-            | Indexes
-            |--------------------------------------------------------------------------
-            */
-
-            $table->index('forecast_id');
             $table->index('category');
             $table->index('priority');
         });
@@ -109,6 +57,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('ai_recommendations');
+        Schema::connection(config('database_domains.ai', config('database.default')))->dropIfExists('ai_recommendations');
     }
 };

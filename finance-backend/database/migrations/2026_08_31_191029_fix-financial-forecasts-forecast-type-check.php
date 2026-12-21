@@ -32,7 +32,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        DB::statement('
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement('
             ALTER TABLE financial_forecasts
             DROP CONSTRAINT financial_forecasts_forecast_type_check
         ');
@@ -41,7 +41,7 @@ return new class extends Migration
             ->map(fn ($type) => "'" . str_replace("'", "''", $type) . "'")
             ->implode(', ');
 
-        DB::statement("
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement("
             ALTER TABLE financial_forecasts
             ADD CONSTRAINT financial_forecasts_forecast_type_check
             CHECK (forecast_type::text = ANY (ARRAY[{$list}]::text[]))
@@ -50,7 +50,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement('
             ALTER TABLE financial_forecasts
             DROP CONSTRAINT financial_forecasts_forecast_type_check
         ');
@@ -59,7 +59,7 @@ return new class extends Migration
             ->map(fn ($type) => "'" . str_replace("'", "''", $type) . "'")
             ->implode(', ');
 
-        DB::statement("
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement("
             ALTER TABLE financial_forecasts
             ADD CONSTRAINT financial_forecasts_forecast_type_check
             CHECK (forecast_type::text = ANY (ARRAY[{$list}]::text[]))

@@ -21,7 +21,7 @@ class JournalEntryLine extends Model
 {
     public function getConnectionName()
     {
-        return config('database_domains.finance', parent::getConnectionName());
+        return config('database_domains.financial', parent::getConnectionName());
     }
 
     protected $fillable = [

@@ -10,7 +10,7 @@ class Budget extends Model
     use SoftDeletes;
     public function getConnectionName()
     {
-        return config('database_domains.finance', parent::getConnectionName());
+        return config('database_domains.financial', parent::getConnectionName());
     }
 
     // Mirrors the DB-level budgets_status_check constraint exactly — these

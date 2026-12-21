@@ -11,14 +11,14 @@ return new class extends Migration
         // Archive = soft delete (row stays for audit; drops out of the
         // active list), same convention as ai_recommendations. Permanent
         // delete uses forceDelete() on the same column.
-        Schema::table('ai_advisor_conversations', function (Blueprint $table) {
+        Schema::connection(config('database_domains.ai', config('database.default')))->table('ai_advisor_conversations', function (Blueprint $table) {
             $table->softDeletes();
         });
     }
 
     public function down(): void
     {
-        Schema::table('ai_advisor_conversations', function (Blueprint $table) {
+        Schema::connection(config('database_domains.ai', config('database.default')))->table('ai_advisor_conversations', function (Blueprint $table) {
             $table->dropSoftDeletes();
         });
     }

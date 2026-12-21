@@ -35,8 +35,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement('ALTER TABLE financial_forecasts ALTER COLUMN mape TYPE numeric(12,4)');
-        DB::statement('ALTER TABLE financial_forecasts ALTER COLUMN rmse TYPE numeric(15,4)');
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement('ALTER TABLE financial_forecasts ALTER COLUMN mape TYPE numeric(12,4)');
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement('ALTER TABLE financial_forecasts ALTER COLUMN rmse TYPE numeric(15,4)');
     }
 
     public function down(): void
@@ -48,7 +48,7 @@ return new class extends Migration
         // rows. Widening a column is safe to roll forward; rolling this
         // particular migration back is not guaranteed to be safe once
         // real data has landed in the wider range.
-        DB::statement('ALTER TABLE financial_forecasts ALTER COLUMN mape TYPE numeric(8,4)');
-        DB::statement('ALTER TABLE financial_forecasts ALTER COLUMN rmse TYPE numeric(8,4)');
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement('ALTER TABLE financial_forecasts ALTER COLUMN mape TYPE numeric(8,4)');
+        DB::connection(config('database_domains.forecasting', config('database.default')))->statement('ALTER TABLE financial_forecasts ALTER COLUMN rmse TYPE numeric(8,4)');
     }
 };

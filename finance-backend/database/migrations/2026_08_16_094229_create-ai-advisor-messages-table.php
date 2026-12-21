@@ -8,21 +8,19 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('ai_advisor_messages', function (Blueprint $table) {
+        $conn = config('database_domains.ai', config('database.default'));
+        Schema::connection($conn)->create('ai_advisor_messages', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('conversation_id')
-                ->constrained('ai_advisor_conversations')
-                ->cascadeOnDelete();
+            $table->foreignId('conversation_id')->constrained('ai_advisor_conversations')->cascadeOnDelete();
             $table->enum('role', ['user', 'assistant']);
             $table->text('content');
             $table->timestamps();
-
             $table->index(['conversation_id', 'created_at']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('ai_advisor_messages');
+        Schema::connection(config('database_domains.ai', config('database.default')))->dropIfExists('ai_advisor_messages');
     }
 };

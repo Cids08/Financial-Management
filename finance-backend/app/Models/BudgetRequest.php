@@ -10,7 +10,7 @@ class BudgetRequest extends Model
     use SoftDeletes;
     public function getConnectionName()
     {
-        return config('database_domains.finance', parent::getConnectionName());
+        return config('database_domains.financial', parent::getConnectionName());
     }
 
     public const STATUS_SUBMITTED = 'Submitted';

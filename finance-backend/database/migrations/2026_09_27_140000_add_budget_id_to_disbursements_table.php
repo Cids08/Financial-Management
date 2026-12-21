@@ -8,49 +8,38 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Makes budget utilization traceable.
- *
- * `budgets.used_amount` is a denormalized running total, so until now there
- * was no way to answer "which transactions drove this number?". Expenses were
- * traceable because `expenses.budget_id` is a real foreign key, but payroll
- * disbursements were not: DisbursementService resolved a budget at release
- * time by guessing (department + status + payment date, preferring an
- * Operational budget) and then never recorded the result. The utilization
- * ledger on the budget detail modal needs that link to exist.
- *
- * NOTE: this intentionally backfills with the same heuristic the release path
- * used, so the column agrees with the running total those releases already
- * produced. The heuristic itself is fragile (see DisbursementService); fixing
- * that is separate work and must not silently rewrite historical figures.
  */
 return new class extends Migration
 {
+    public $withinTransaction = false;
+
     public function up(): void
     {
-        Schema::table('disbursements', function (Blueprint $table) {
-            $table->foreignId('budget_id')
-                ->nullable()
-                ->after('department_id')
-                ->constrained()
-                ->nullOnDelete();
-        });
+        $conn = config('database_domains.financial', config('database.default'));
 
-        $this->backfill();
+        if (!Schema::connection($conn)->hasColumn('disbursements', 'budget_id')) {
+            Schema::connection($conn)->table('disbursements', function (Blueprint $table) {
+                $table->foreignId('budget_id')
+                    ->nullable()
+                    ->after('department_id')
+                    ->constrained()
+                    ->nullOnDelete();
+            });
+        }
+
+        $this->backfill($conn);
     }
 
-    /**
-     * Only payroll has ever moved a budget's used_amount, so AP-sourced
-     * disbursements are left null rather than guessing a budget for them.
-     */
-    private function backfill(): void
+    private function backfill(string $conn): void
     {
-        Disbursement::withTrashed()
+        Disbursement::on($conn)->withTrashed()
             ->where('source_type', 'payroll')
             ->where('status', 'Released')
             ->whereNotNull('department_id')
             ->whereNull('budget_id')
-            ->chunkById(200, function ($rows) {
+            ->chunkById(200, function ($rows) use ($conn) {
                 foreach ($rows as $disbursement) {
-                    $budget = $this->resolveBudgetFor($disbursement);
+                    $budget = $this->resolveBudgetFor($disbursement, $conn);
                     if ($budget) {
                         $disbursement->forceFill(['budget_id' => $budget->id])->saveQuietly();
                     }
@@ -58,19 +47,13 @@ return new class extends Migration
             });
     }
 
-    /**
-     * Mirrors DisbursementService's budget resolution exactly. Kept as a local
-     * copy rather than calling the service, because the service path takes a
-     * row lock and posts journal entries; a migration must stay a pure
-     * read-then-write.
-     */
-    private function resolveBudgetFor(Disbursement $disbursement): ?Budget
+    private function resolveBudgetFor(Disbursement $disbursement, string $conn): ?Budget
     {
         $paymentDate = $disbursement->payment_date
             ? $disbursement->payment_date->toDateString()
             : now()->toDateString();
 
-        $base = fn () => Budget::where('department_id', $disbursement->department_id)
+        $base = fn () => Budget::on($conn)->where('department_id', $disbursement->department_id)
             ->where('status', Budget::STATUS_ACTIVE)
             ->orderByRaw("CASE WHEN budget_type = 'Operational' THEN 0 ELSE 1 END")
             ->orderBy('id');
@@ -85,8 +68,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('disbursements', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('budget_id');
-        });
+        $conn = config('database_domains.financial', config('database.default'));
+        if (Schema::connection($conn)->hasColumn('disbursements', 'budget_id')) {
+            Schema::connection($conn)->table('disbursements', function (Blueprint $table) {
+                $table->dropConstrainedForeignId('budget_id');
+            });
+        }
     }
 };

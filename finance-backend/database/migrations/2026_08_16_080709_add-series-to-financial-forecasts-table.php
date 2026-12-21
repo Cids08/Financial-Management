@@ -18,7 +18,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('financial_forecasts', function (Blueprint $table) {
+        Schema::connection(config('database_domains.forecasting', config('database.default')))->table('financial_forecasts', function (Blueprint $table) {
             $table->jsonb('series')
                 ->nullable()
                 ->after('rmse')
@@ -28,7 +28,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('financial_forecasts', function (Blueprint $table) {
+        Schema::connection(config('database_domains.forecasting', config('database.default')))->table('financial_forecasts', function (Blueprint $table) {
             $table->dropColumn('series');
         });
     }

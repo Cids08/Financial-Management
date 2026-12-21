@@ -11,7 +11,7 @@ class FinancialForecast extends Model
 {
     public function getConnectionName()
     {
-        return config('database_domains.finance', parent::getConnectionName());
+        return config('database_domains.forecasting', parent::getConnectionName());
     }
 
     use SoftDeletes;

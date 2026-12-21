@@ -11,32 +11,20 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('financial_forecasts', function (Blueprint $table) {
+        $conn = config('database_domains.forecasting', config('database.default'));
+        $crossDb = $conn !== config('database_domains.financial', config('database.default'));
 
-            /*
-            |--------------------------------------------------------------------------
-            | Primary Key
-            |--------------------------------------------------------------------------
-            */
+        Schema::connection($conn)->create('financial_forecasts', function (Blueprint $table) use ($crossDb) {
 
             $table->id();
 
-            /*
-            |--------------------------------------------------------------------------
-            | Forecast Information
-            |--------------------------------------------------------------------------
-            */
-
             $table->string('forecast_no')->unique();
-
             $table->string('forecast_name');
-
             $table->enum('forecast_type', [
                 'Monthly',
                 'Quarterly',
                 'Yearly'
             ]);
-
             $table->enum('forecast_target', [
                 'Revenue',
                 'Expense',
@@ -44,53 +32,20 @@ return new class extends Migration
                 'Budget'
             ]);
 
-            /*
-            |--------------------------------------------------------------------------
-            | Forecast Period
-            |--------------------------------------------------------------------------
-            */
-
             $table->date('historical_start');
-
             $table->date('historical_end');
-
             $table->date('forecast_start');
-
             $table->date('forecast_end');
-
             $table->unsignedInteger('forecast_period');
 
-            /*
-            |--------------------------------------------------------------------------
-            | Forecast Results
-            |--------------------------------------------------------------------------
-            */
-
             $table->decimal('actual_amount', 15, 2)->nullable();
-
             $table->decimal('predicted_amount', 15, 2);
-
             $table->decimal('confidence_level', 5, 2);
-
             $table->decimal('mape', 8, 4)->nullable();
-
             $table->decimal('rmse', 15, 4)->nullable();
 
-            /*
-            |--------------------------------------------------------------------------
-            | AI Model
-            |--------------------------------------------------------------------------
-            */
-
             $table->string('algorithm')->default('ARIMA');
-
             $table->string('model_version')->default('1.0');
-
-            /*
-            |--------------------------------------------------------------------------
-            | Status
-            |--------------------------------------------------------------------------
-            */
 
             $table->enum('status', [
                 'Generated',
@@ -98,40 +53,20 @@ return new class extends Migration
                 'Archived'
             ])->default('Generated');
 
-            /*
-            |--------------------------------------------------------------------------
-            | Audit
-            |--------------------------------------------------------------------------
-            */
-
-            $table->foreignId('generated_by')
-                ->constrained('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreignId('updated_by')
-                ->nullable()
-                ->constrained('users')
-                ->nullOnDelete();
+            if ($crossDb) {
+                $table->unsignedBigInteger('generated_by')->index();
+                $table->unsignedBigInteger('updated_by')->nullable()->index();
+                $table->unsignedBigInteger('deleted_by')->nullable()->index();
+            } else {
+                $table->foreignId('generated_by')->constrained('users')->cascadeOnUpdate()->restrictOnDelete();
+                $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->foreignId('deleted_by')->nullable()->constrained('users')->nullOnDelete();
+            }
 
             $table->timestamp('generated_at');
-
             $table->text('remarks')->nullable();
-
             $table->timestamps();
-
             $table->softDeletes();
-
-            $table->foreignId('deleted_by')
-                ->nullable()
-                ->constrained('users')
-                ->nullOnDelete();
-
-            /*
-            |--------------------------------------------------------------------------
-            | Indexes
-            |--------------------------------------------------------------------------
-            */
 
             $table->index('forecast_type');
             $table->index('forecast_target');
@@ -147,6 +82,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('financial_forecasts');
+        Schema::connection(config('database_domains.forecasting', config('database.default')))->dropIfExists('financial_forecasts');
     }
 };
