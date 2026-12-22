@@ -3,7 +3,6 @@ import { Search, Plus, FileText, CheckCircle2, XCircle, Clock, RefreshCw, AlertT
 import Breadcrumb from '../components/Breadcrumb'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
-import SlideOver from '../components/SlideOver'
 import Pagination from '../components/Pagination'
 import DetailRow from '../components/DetailRow'
 import Tooltip from '../components/Tooltip'
@@ -188,8 +187,18 @@ export default function BudgetRequests({ crumbs }) {
         {meta.last_page > 1 && <div className="border-t border-border px-4 py-3"><Pagination page={meta.current_page} totalPages={meta.last_page} onPageChange={(p) => { setPage(p); load(p) }} /></div>}
       </div>
 
-      <SlideOver open={!!detail} onClose={() => setDetail(null)} title={detail?.request_code || 'Budget Plan'} subtitle="Department budget request details">
-        {detail && <div className="space-y-3">
+      <Modal
+        open={!!detail && !documentTarget}
+        onClose={() => setDetail(null)}
+        title={detail?.request_code || 'Budget Plan Details'}
+        maxWidth="max-w-2xl"
+        footer={detail && <>
+          <Button variant="secondary" onClick={() => setDetail(null)}>Close</Button>
+          <Button variant="secondary" icon={History} onClick={() => setDocumentTarget(detail)}>View documents</Button>
+          {detail.has_plan && <Button variant="primary" icon={FileText} onClick={() => viewReqPlan(detail)}>View current plan</Button>}
+        </>}
+      >
+        {detail && <div className="space-y-1">
           <DetailRow label="Department" value={detail.department_name} />
           <DetailRow label="Request type" value={detail.request_type} />
           <DetailRow label="Fiscal year" value={`FY${detail.fiscal_year}`} />
@@ -198,14 +207,10 @@ export default function BudgetRequests({ crumbs }) {
           <DetailRow label="Status" value={<StatusBadge status={detail.status} />} />
           <DetailRow label="Source" value={detail.source === 'external_sync' ? 'External sync (department system)' : 'Internal (Finance/manual)'} />
           <DetailRow label="Budget plan" value={detail.has_plan ? (detail.plan_file_name || 'Attached') : <span className="inline-flex items-center gap-1 text-status-warning"><AlertTriangle size={12} />Missing</span>} />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" icon={History} onClick={() => setDocumentTarget(detail)}>View documents</Button>
-            {detail.has_plan && <Button variant="secondary" size="sm" icon={FileText} onClick={() => viewReqPlan(detail)}>View current plan</Button>}
-          </div>
           <DetailRow label="Review notes" value={detail.review_notes || '—'} />
-          {detail.approved_budget_id && <p className="text-xs text-status-success">Approved and linked to Budget #{detail.approved_budget_id} for monitoring.</p>}
+          {detail.approved_budget_id && <p className="pt-2 text-xs text-status-success">Approved and linked to Budget #{detail.approved_budget_id} for monitoring.</p>}
         </div>}
-      </SlideOver>
+      </Modal>
 
       <Modal open={modal?.mode === 'create' || modal?.mode === 'edit'} onClose={() => setModal(null)} title={modal?.mode === 'edit' ? 'Edit Budget Plan' : 'New Budget Plan'} maxWidth="max-w-2xl">
         <form onSubmit={saveRequest} className="space-y-4">
