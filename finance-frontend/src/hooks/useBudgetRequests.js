@@ -65,7 +65,26 @@ export function useBudgetRequests() {
       const json = await res.json().catch(() => ({}))
       if (!res.ok || !json.success || !json?.data?.url) throw new Error(json.message || 'Failed to open plan.')
       if (targetWindow && !targetWindow.closed) targetWindow.location.href = json.data.url; else window.open(json.data.url, '_blank', 'noopener,noreferrer')
-      return { success: true }
+      return { success: true, viewedInline: true }
+    } catch (err) { targetWindow?.close(); return { success: false, message: err.message } }
+  }, [])
+
+  const fetchPlanHistory = useCallback(async (id) => {
+    try {
+      const res = await apiFetch(`/api/budget-requests/${id}/plans`)
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.message || 'Failed to load plan history.')
+      return { success: true, data: json.data }
+    } catch (err) { return { success: false, message: err.message } }
+  }, [])
+
+  const viewPlanVersion = useCallback(async (id, documentId, targetWindow) => {
+    try {
+      const res = await apiFetch(`/api/budget-requests/${id}/plans/${documentId}/view`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success || !json?.data?.url) throw new Error(json.message || 'Failed to open this plan version.')
+      if (targetWindow && !targetWindow.closed) targetWindow.location.href = json.data.url; else window.open(json.data.url, '_blank', 'noopener,noreferrer')
+      return { success: true, viewedInline: true }
     } catch (err) { targetWindow?.close(); return { success: false, message: err.message } }
   }, [])
 
@@ -105,5 +124,5 @@ export function useBudgetRequests() {
     return { success: true, data: json.data, message: json.message }
   }), [run])
 
-  return { requests, meta, stats, loading, saving, error, fetchRequests, fetchStats, createRequest, updateRequest, uploadPlan, viewPlan, markUnderReview, reviewRequest, approveRequest, syncRequests, archiveRequest, restoreRequest }
+  return { requests, meta, stats, loading, saving, error, fetchRequests, fetchStats, createRequest, updateRequest, uploadPlan, viewPlan, fetchPlanHistory, viewPlanVersion, markUnderReview, reviewRequest, approveRequest, syncRequests, archiveRequest, restoreRequest }
 }

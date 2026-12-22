@@ -421,6 +421,9 @@ Route::middleware(['auth:sanctum', 'require.password.change'])->group(function (
         Route::post('/{budgetRequest}/plan', [BudgetRequestController::class, 'uploadPlan'])->middleware('permission:budgets.manage');
         Route::get('/{budgetRequest}/plan', [BudgetRequestController::class, 'downloadPlan'])->middleware('permission:budgets.view');
         Route::get('/{budgetRequest}/plan/view', [BudgetRequestController::class, 'viewPlan'])->middleware('permission:budgets.view');
+        Route::get('/{budgetRequest}/plans', [BudgetRequestController::class, 'planHistory'])->middleware('permission:budgets.view');
+        Route::get('/{budgetRequest}/plans/{document}', [BudgetRequestController::class, 'downloadPlanVersion'])->middleware('permission:budgets.view');
+        Route::get('/{budgetRequest}/plans/{document}/view', [BudgetRequestController::class, 'viewPlanVersion'])->middleware('permission:budgets.view');
         Route::patch('/{budgetRequest}/under-review', [BudgetRequestController::class, 'markUnderReview'])->middleware('permission:budgets.approve');
         Route::patch('/{budgetRequest}/review', [BudgetRequestController::class, 'review'])->middleware('permission:budgets.approve');
         Route::patch('/{budgetRequest}/approve', [BudgetRequestController::class, 'approve'])->middleware('permission:budgets.approve');

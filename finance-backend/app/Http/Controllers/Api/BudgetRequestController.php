@@ -66,15 +66,68 @@ class BudgetRequestController extends Controller
     public function viewPlan(BudgetRequest $budgetRequest)
     {
         $doc = $budgetRequest->supportingDocuments()->latest('uploaded_at')->first();
-        abort_unless($doc, 404, 'No budget plan found.');
-        return response()->json(['success' => true, 'data' => ['url' => FileStorage::signedUrl($doc->storage_path)]]);
+        abort_unless($doc && $doc->storage_path, 404, 'No budget plan found.');
+        return response()->json(['success' => true, 'data' => [
+            'id' => $doc->id,
+            'url' => FileStorage::signedUrl($doc->storage_path),
+            'originalName' => $doc->original_name,
+            'mimeType' => $doc->mime_type,
+            'expires_in' => FileStorage::DOCUMENT_TTL_SECONDS,
+        ]]);
     }
 
     public function downloadPlan(BudgetRequest $budgetRequest)
     {
         $doc = $budgetRequest->supportingDocuments()->latest('uploaded_at')->first();
-        abort_unless($doc, 404, 'No budget plan found.');
+        abort_unless($doc && $doc->storage_path, 404, 'No budget plan found.');
         return response()->json(['success' => true, 'data' => ['url' => FileStorage::signedUrl($doc->storage_path)]]);
+    }
+
+    public function planHistory(BudgetRequest $budgetRequest)
+    {
+        $documents = $budgetRequest->supportingDocuments()
+            ->with('uploader')
+            ->latest('uploaded_at')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'message' => '',
+            'data' => $documents->map(fn ($doc) => [
+                'id' => $doc->id,
+                'original_name' => $doc->original_name,
+                'file_size' => $doc->file_size,
+                'uploaded_at' => $doc->uploaded_at?->toIso8601String(),
+                'uploaded_by_name' => $doc->uploader
+                    ? trim(($doc->uploader->first_name ?? '').' '.($doc->uploader->last_name ?? ''))
+                    : null,
+                'has_file' => (bool) $doc->storage_path,
+            ]),
+        ]);
+    }
+
+    public function downloadPlanVersion(BudgetRequest $budgetRequest, SupportingDocument $document)
+    {
+        $this->authorizePlanVersion($budgetRequest, $document);
+        return response()->json(['success' => true, 'data' => ['url' => FileStorage::signedUrl($document->storage_path)]]);
+    }
+
+    public function viewPlanVersion(BudgetRequest $budgetRequest, SupportingDocument $document)
+    {
+        $this->authorizePlanVersion($budgetRequest, $document);
+        return response()->json(['success' => true, 'data' => [
+            'id' => $document->id,
+            'url' => FileStorage::signedUrl($document->storage_path),
+            'originalName' => $document->original_name,
+            'mimeType' => $document->mime_type,
+            'expires_in' => FileStorage::DOCUMENT_TTL_SECONDS,
+        ]]);
+    }
+
+    private function authorizePlanVersion(BudgetRequest $budgetRequest, SupportingDocument $document): void
+    {
+        abort_unless($document->reference_type === 'budget_request' && $document->reference_id === $budgetRequest->id, 404, 'This document does not belong to this budget request.');
+        abort_unless($document->storage_path, 404, 'No file stored for this plan version.');
     }
 
     public function markUnderReview(Request $request, BudgetRequest $budgetRequest)

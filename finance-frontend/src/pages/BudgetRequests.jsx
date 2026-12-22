@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Search, Plus, FileText, CheckCircle2, XCircle, Clock, RefreshCw, AlertTriangle, Paperclip, Send, ArrowRightCircle, Archive, RotateCcw } from 'lucide-react'
+import { Search, Plus, FileText, CheckCircle2, XCircle, Clock, RefreshCw, AlertTriangle, Paperclip, Send, ArrowRightCircle, Archive, RotateCcw, Pencil, Info, History } from 'lucide-react'
 import Breadcrumb from '../components/Breadcrumb'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
 import SlideOver from '../components/SlideOver'
 import Pagination from '../components/Pagination'
 import DetailRow from '../components/DetailRow'
+import Tooltip from '../components/Tooltip'
+import RowActions from '../components/RowActions'
+import DocumentAction from '../components/DocumentAction'
+import DocumentWorkspaceModal from '../components/DocumentWorkspaceModal'
 import BudgetAccountAllocations from '../components/BudgetAccountAllocations'
 import { TableSkeleton } from '../components/LoadingSkeleton'
 import ResponsiveTable from '../components/ResponsiveTable'
@@ -19,13 +23,14 @@ const PER_PAGE = 20
 const INPUT = 'w-full h-9 px-3 rounded-lg border border-border bg-bg text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/50'
 const LABEL = 'block text-xs font-medium text-muted mb-1.5'
 const STATUS_STYLE = {
-  Submitted: 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300',
-  'Under Review': 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
-  Approved: 'bg-status-success-bg text-status-success',
-  Returned: 'bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300',
-  Rejected: 'bg-status-danger-bg text-status-danger',
+  Submitted: 'border-status-info-border bg-status-info-bg text-status-info',
+  'Under Review': 'border-status-warning-border bg-status-warning-bg text-status-warning',
+  Approved: 'border-status-success-border bg-status-success-bg text-status-success',
+  Returned: 'border-status-warning-border bg-status-warning-bg text-status-warning',
+  Rejected: 'border-status-danger-border bg-status-danger-bg text-status-danger',
 }
 const STATUS_ICON = { Submitted: Send, 'Under Review': Clock, Approved: CheckCircle2, Returned: ArrowRightCircle, Rejected: XCircle }
+const StatusBadge = ({ status }) => { const Icon = STATUS_ICON[status] || Clock; return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status] || 'border-border bg-bg text-muted'}`}><Icon size={11} aria-hidden="true" />{status}</span> }
 const empty = () => ({ department_id: '', request_type: 'Budget Plan', fiscal_year: new Date().getFullYear(), requested_amount: '', purpose: '', remarks: '' })
 const emptyApproval = (r) => ({ budget_name: r ? `${r.department_name || 'Department'} ${r.request_type} FY${r.fiscal_year}` : '', budget_type: r?.request_type === 'Emergency Budget' ? 'Emergency' : 'Operational', allocated_amount: r?.requested_amount || '', warning_percentage: 80, start_date: r ? `${r.fiscal_year}-01-01` : '', end_date: r ? `${r.fiscal_year}-12-31` : '', remarks: r?.purpose || '', review_notes: '', account_allocations: [] })
 
@@ -33,7 +38,7 @@ export default function BudgetRequests({ crumbs }) {
   const { hasPermission } = usePermissions()
   const canManage = hasPermission('budgets.manage')
   const canApprove = hasPermission('budgets.approve')
-  const { requests, meta, stats, loading, saving, error, fetchRequests, fetchStats, createRequest, updateRequest, uploadPlan, viewPlan, markUnderReview, reviewRequest, approveRequest, archiveRequest, restoreRequest } = useBudgetRequests()
+  const { requests, meta, stats, loading, saving, error, fetchRequests, fetchStats, createRequest, updateRequest, uploadPlan, viewPlan, fetchPlanHistory, viewPlanVersion, markUnderReview, reviewRequest, approveRequest, archiveRequest, restoreRequest } = useBudgetRequests()
   const { departments, fetchDepartments } = useDepartments()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
@@ -45,6 +50,7 @@ export default function BudgetRequests({ crumbs }) {
   const [planFile, setPlanFile] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
   const [detail, setDetail] = useState(null)
+  const [documentTarget, setDocumentTarget] = useState(null)
   const [notice, setNotice] = useState('')
 
   const load = (p = page) => fetchRequests({ search: search || undefined, status: status === 'all' ? undefined : status, archived: showArchived ? 1 : undefined }, p, PER_PAGE)
@@ -83,7 +89,21 @@ export default function BudgetRequests({ crumbs }) {
     if (!res.success) { setFieldErrors(res.errors || { form: res.message }); return }
     setModal(null); flash(res.message || 'Budget request approved.'); refresh()
   }
-  const viewReqPlan = async (r) => { const w = window.open('', '_blank'); const res = await viewPlan(r.id, w); if (!res.success) flash(res.message || 'Could not open plan.') }
+  const viewReqPlan = async (r) => {
+    const targetWindow = window.open('', '_blank')
+    if (!targetWindow) { flash('Allow pop-ups for this site, then select View plan again.'); return }
+    const res = await viewPlan(r.id, targetWindow)
+    if (!res.success) flash(res.message || 'Could not open plan.')
+    else if (!res.viewedInline) flash("This file type can't be previewed in-browser, so it's been downloaded instead.")
+  }
+  const attachPlanDocument = async (file) => {
+    if (!documentTarget) return { success: false, message: 'No budget plan selected.' }
+    return uploadPlan(documentTarget.id, file)
+  }
+  const handlePlanUploaded = () => {
+    setDetail((current) => current?.id === documentTarget?.id ? { ...current, has_plan: true } : current)
+    refresh()
+  }
   const doArchiveToggle = async (r) => {
     const res = r.deleted_at ? await restoreRequest(r.id) : await archiveRequest(r.id)
     flash(res.success ? (res.message || (r.deleted_at ? 'Request restored.' : 'Request archived.')) : (res.message || 'Failed.'))
@@ -133,31 +153,32 @@ export default function BudgetRequests({ crumbs }) {
       </div>
 
       <div className="rounded-xl border border-border bg-surface shadow-card">
-        {loading ? <div className="overflow-x-auto"><table className="w-full text-sm"><tbody><TableSkeleton columns={8} rows={6} /></tbody></table></div> : (
+        {loading ? <div className="overflow-x-auto"><table className="w-full text-sm"><tbody><TableSkeleton columns={7} rows={6} /></tbody></table></div> : (
           <ResponsiveTable className="w-full text-sm">
               <thead><tr className="border-b border-border bg-bg/60 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Request</th><th className="px-4 py-3">Department</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">FY</th><th className="px-4 py-3 text-right">Amount</th><th className="px-4 py-3">Plan</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Actions</th>
+                <th className="px-4 py-3">Request</th><th className="px-4 py-3">Department</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">FY</th><th className="px-4 py-3 text-right">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th>
               </tr></thead>
               <tbody>
-                {requests.length === 0 ? <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">No budget plans found.</td></tr> : requests.map((r) => {
-                  const Icon = STATUS_ICON[r.status] || Clock
+                {requests.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-muted">No budget plans found.</td></tr> : requests.map((r) => {
                   return (
                     <tr key={r.id} className="border-b border-border/60 last:border-0 hover:bg-bg/40">
-                      <td className="px-4 py-3"><div className="font-medium text-ink">{r.request_code}</div><div className="max-w-55 truncate text-xs text-muted">{r.purpose || r.remarks || '—'}</div></td>
+                      <td className="px-4 py-3"><div className="font-medium text-ink">{r.request_code}</div><div className="max-w-55 truncate text-xs text-muted">{r.purpose || r.remarks || '—'}</div>{r.has_plan ? <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-status-success"><FileText size={11} />Plan attached</div> : <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-status-warning"><AlertTriangle size={11} />No plan attached</div>}</td>
                       <td className="px-4 py-3 text-ink">{r.department_name || '—'}</td>
-                      <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${r.request_type === 'Emergency Budget' ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300' : 'bg-primary/10 text-primary-dark'}`}>{r.request_type}</span></td>
+                      <td className="px-4 py-3"><span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${r.request_type === 'Emergency Budget' ? 'border-status-danger-border bg-status-danger-bg text-status-danger' : 'border-primary/30 bg-primary/10 text-primary-dark'}`}>{r.request_type}</span></td>
                       <td className="px-4 py-3 text-ink">FY{r.fiscal_year}</td>
-                      <td className="px-4 py-3 text-right font-medium text-ink">{formatCurrency(r.requested_amount)}</td>
-                      <td className="px-4 py-3">{r.has_plan ? <button type="button" onClick={() => viewReqPlan(r)} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"><FileText size={13} />{r.plan_file_name ? 'View' : 'Attached'}</button> : <span className="inline-flex items-center gap-1 text-xs text-amber-600"><AlertTriangle size={13} />Missing</span>}</td>
-                      <td className="px-4 py-3"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${STATUS_STYLE[r.status] || 'bg-slate-100 text-slate-600'}`}><Icon size={12} />{r.status}</span></td>
-                      <td className="px-4 py-3"><div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setDetail(r)} className="text-xs font-medium text-muted hover:text-ink">View</button>
-                        {canManage && !showArchived && r.status !== 'Approved' && <button type="button" onClick={() => openEdit(r)} className="text-xs font-medium text-primary hover:underline">Edit</button>}
-                        {canApprove && !showArchived && r.status === 'Submitted' && <button type="button" onClick={() => doMarkReview(r)} className="text-xs font-medium text-amber-700 hover:underline">Mark Review</button>}
-                        {canApprove && !showArchived && (r.status === 'Submitted' || r.status === 'Under Review') && <button type="button" onClick={() => openReview(r)} className="text-xs font-medium text-orange-700 hover:underline">Return/Reject</button>}
-                        {canApprove && !showArchived && (r.status === 'Submitted' || r.status === 'Under Review') && <button type="button" onClick={() => openApprove(r)} className="text-xs font-semibold text-status-success hover:underline">Approve</button>}
-                        {canManage && r.status !== 'Approved' && <button type="button" onClick={() => doArchiveToggle(r)} className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink">{showArchived ? <><RotateCcw size={12} />Restore</> : <><Archive size={12} />Archive</>}</button>}
-                      </div></td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums text-ink">{formatCurrency(r.requested_amount)}</td>
+                      <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                      <td className="px-4 py-3.5 text-right">
+                        <RowActions>
+                          {canApprove && !showArchived && r.status === 'Submitted' && <button type="button" onClick={() => doMarkReview(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-status-warning-border bg-status-warning-bg px-2.5 py-1 text-xs font-semibold text-status-warning hover:opacity-90"><Clock size={13} />Mark Review</button>}
+                          {canApprove && !showArchived && (r.status === 'Submitted' || r.status === 'Under Review') && <button type="button" onClick={() => openReview(r)} className="inline-flex items-center gap-1 rounded-lg border border-status-danger-border bg-status-danger-bg px-2.5 py-1 text-xs font-semibold text-status-danger hover:opacity-90"><XCircle size={13} />Return/Reject</button>}
+                          {canApprove && !showArchived && (r.status === 'Submitted' || r.status === 'Under Review') && <button type="button" onClick={() => openApprove(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-status-success px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90"><CheckCircle2 size={13} />Approve</button>}
+                          <DocumentAction attached={r.has_plan} label={r.request_code} onClick={() => setDocumentTarget(r)} />
+                          <Tooltip label="View request details" align="end"><button type="button" aria-label={`View budget plan ${r.request_code}`} onClick={() => setDetail(r)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-bg hover:text-ink"><Info size={15} /></button></Tooltip>
+                          {canManage && !showArchived && r.status !== 'Approved' && <Tooltip label="Edit budget plan" align="end"><button type="button" aria-label={`Edit budget plan ${r.request_code}`} onClick={() => openEdit(r)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-bg hover:text-ink"><Pencil size={15} /></button></Tooltip>}
+                          {canManage && r.status !== 'Approved' && <Tooltip label={showArchived ? 'Restore budget plan' : 'Archive budget plan'} align="end"><button type="button" aria-label={`${showArchived ? 'Restore' : 'Archive'} budget plan ${r.request_code}`} onClick={() => doArchiveToggle(r)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-bg hover:text-ink">{showArchived ? <RotateCcw size={15} /> : <Archive size={15} />}</button></Tooltip>}
+                        </RowActions>
+                      </td>
                     </tr>
                   )
                 })}
@@ -174,10 +195,13 @@ export default function BudgetRequests({ crumbs }) {
           <DetailRow label="Fiscal year" value={`FY${detail.fiscal_year}`} />
           <DetailRow label="Requested amount" value={formatCurrency(detail.requested_amount)} />
           <DetailRow label="Purpose" value={detail.purpose || '—'} />
-          <DetailRow label="Status" value={detail.status} />
+          <DetailRow label="Status" value={<StatusBadge status={detail.status} />} />
           <DetailRow label="Source" value={detail.source === 'external_sync' ? 'External sync (department system)' : 'Internal (Finance/manual)'} />
-          <DetailRow label="Budget plan" value={detail.has_plan ? (detail.plan_file_name || 'Attached') : 'Missing'} />
-          {detail.has_plan && <Button variant="secondary" size="sm" icon={FileText} onClick={() => viewReqPlan(detail)}>View Plan</Button>}
+          <DetailRow label="Budget plan" value={detail.has_plan ? (detail.plan_file_name || 'Attached') : <span className="inline-flex items-center gap-1 text-status-warning"><AlertTriangle size={12} />Missing</span>} />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" icon={History} onClick={() => setDocumentTarget(detail)}>View documents</Button>
+            {detail.has_plan && <Button variant="secondary" size="sm" icon={FileText} onClick={() => viewReqPlan(detail)}>View current plan</Button>}
+          </div>
           <DetailRow label="Review notes" value={detail.review_notes || '—'} />
           {detail.approved_budget_id && <p className="text-xs text-status-success">Approved and linked to Budget #{detail.approved_budget_id} for monitoring.</p>}
         </div>}
@@ -236,6 +260,23 @@ export default function BudgetRequests({ crumbs }) {
           <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="secondary" onClick={() => setModal(null)}>Cancel</Button><Button type="submit" loading={saving} disabled={!modal?.record?.has_plan}>Approve & Create Budget</Button></div>
         </form>
       </Modal>
+
+      <DocumentWorkspaceModal
+        open={!!documentTarget}
+        onClose={() => setDocumentTarget(null)}
+        record={documentTarget ? {
+          id: documentTarget.id,
+          label: documentTarget.request_code,
+          description: `${documentTarget.department_name || 'Department'} · ${documentTarget.request_type} · FY${documentTarget.fiscal_year}`,
+        } : null}
+        title="Budget plan documents"
+        extensions={['pdf', 'doc', 'docx', 'xls', 'xlsx']}
+        canUpload={canManage && !documentTarget?.deleted_at && documentTarget?.status !== 'Approved'}
+        fetchHistory={fetchPlanHistory}
+        onUpload={attachPlanDocument}
+        onUploaded={handlePlanUploaded}
+        onView={viewPlanVersion}
+      />
     </div>
   )
 }
