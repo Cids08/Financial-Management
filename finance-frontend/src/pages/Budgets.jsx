@@ -917,16 +917,15 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
       </div>
 
       <div className="rounded-xl border border-border bg-surface shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3">
-          <div className="flex flex-wrap gap-1" aria-label="Budget monitoring views">
-            {[['utilization', 'Utilization & Health', Activity], ['register', 'Budget Register', Building2]].map(([key, label, Icon]) => (
-              <button key={key} type="button" aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}
-                className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${activeTab === key ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
-                <Icon size={16} />{label}
-              </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Budget monitoring views">
+            {[['utilization', 'Utilization & Health'], ['register', 'Budget Register']].map(([key, label]) => (
+              <Button key={key} size="sm" variant={activeTab === key ? 'primary' : 'secondary'} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}>
+                {label}
+              </Button>
             ))}
           </div>
-          <button type="button" onClick={() => navigate('/transactions/budget-requests')} className="mr-1 text-xs font-medium text-primary hover:underline">Budget Plans / Requests</button>
+          <button type="button" onClick={() => navigate('/transactions/budget-requests')} className="text-xs font-medium text-primary hover:underline">Budget Plans / Requests</button>
         </div>
 
         {activeTab === 'register' && (
