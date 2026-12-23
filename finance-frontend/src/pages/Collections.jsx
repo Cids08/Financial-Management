@@ -309,10 +309,14 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
 
   // Invoices filtered if logged-in user is a collector
   const availableArRecords = useMemo(() => {
-    if (isCollectorUser && userCollectorId) {
-      return arRecords.filter((a) => String(a.collector_id) === String(userCollectorId))
-    }
-    return arRecords
+    const base = (isCollectorUser && userCollectorId)
+      ? arRecords.filter((a) => String(a.collector_id) === String(userCollectorId))
+      : arRecords
+    return base.filter((a) => {
+      const bal = Number(a.balance ?? a.remaining_balance ?? 0)
+      const pending = Number(a.pending_collections ?? 0)
+      return (bal - pending) > 0
+    })
   }, [arRecords, isCollectorUser, userCollectorId])
 
   const [search,          setSearch]          = useState('')
@@ -537,6 +541,8 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
   // The invoice and collector are locked to prevent accidental alterations.
   const openCollect = (ar) => {
     const bal = Number(ar.balance ?? ar.remaining_balance ?? 0)
+    const pending = Number(ar.pending_collections ?? 0)
+    const available = Math.max(0, bal - pending)
     setIsCollectLocked(true)
     setForm({
       ...EMPTY_FORM,
@@ -545,7 +551,7 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
       cash_account_id:  cashAccounts[0]?._key ?? '',
       reference_number: getNextReferenceNo(liveCollections),
       collection_date:  new Date().toISOString().split('T')[0],
-      amount_received:  bal > 0 ? String(bal) : '',
+      amount_received:  available > 0 ? String(available) : '',
     })
     setFormError('')
     setFieldErrors({})
@@ -679,14 +685,18 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
 
     const amt = Number(form.amount_received)
     const selectedAr = arInfo(arId)
-    const maxBalance = selectedAr ? Number(selectedAr.balance ?? selectedAr.remaining_balance ?? Infinity) : Infinity
+    const currentBalance = selectedAr ? Number(selectedAr.balance ?? selectedAr.remaining_balance ?? 0) : Infinity
+    const pendingForInvoice = selectedAr ? Number(selectedAr.pending_collections ?? 0) : 0
+    const maxBalance = selectedAr ? Math.max(0, currentBalance - pendingForInvoice) : Infinity
 
     if (!form.amount_received) {
       errors.amount_received = 'Amount received is required.'
     } else if (isNaN(amt) || amt < MIN_COLLECTION_AMOUNT) {
       errors.amount_received = `Amount received must be at least ${formatBaseAmount(MIN_COLLECTION_AMOUNT)}.`
+    } else if (maxBalance <= 0) {
+      errors.amount_received = 'This invoice already has pending collections covering the remaining balance.'
     } else if (amt > maxBalance) {
-      errors.amount_received = `Amount received exceeds invoice remaining balance of ${formatBaseAmount(maxBalance)}.`
+      errors.amount_received = `Amount received exceeds available collectible balance (${formatBaseAmount(maxBalance)}).`
     }
 
     if (form.reference_number && form.reference_number.trim()) {
@@ -1309,10 +1319,12 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
               >
                 <option value="">Select invoice…</option>
                 {availableArRecords.map((a) => {
-                  const bal = a.balance ?? a.remaining_balance
+                  const bal = Number(a.balance ?? a.remaining_balance ?? 0)
+                  const pending = Number(a.pending_collections ?? 0)
+                  const available = Math.max(0, bal - pending)
                   return (
                     <option key={a._key} value={a._key}>
-                      {a.invoice_number} — {a.customer_name} {bal !== undefined ? `(Bal: ${formatBaseAmount(bal)})` : ''}
+                      {a.invoice_number} — {a.customer_name} (Avail: {formatBaseAmount(available)})
                     </option>
                   )
                 })}
@@ -1382,30 +1394,35 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
               {(() => {
                 const currentAr = arInfo(form.ar_id)
                 const currentBal = currentAr ? Number(currentAr.balance ?? currentAr.remaining_balance ?? 0) : null
+                const pendingBal = currentAr ? Number(currentAr.pending_collections ?? 0) : 0
+                const availableBal = currentBal === null ? null : Math.max(0, currentBal - pendingBal)
                 return (
                   <>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-medium text-muted">Amount Received <span className="text-status-danger">*</span></label>
-                      {currentBal !== null && (
+                      {availableBal !== null && (
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] text-muted">
-                            Highest allowed: <span className="font-medium tabular-nums text-ink">{formatBaseAmount(currentBal)}</span>
+                            Available: <span className="font-medium tabular-nums text-ink">{formatBaseAmount(availableBal)}</span>
                           </span>
-                          {currentBal > 0 && (
+                          {availableBal > 0 && (
                             <button
                               type="button"
                               onClick={() => {
-                                setForm((f) => ({ ...f, amount_received: String(currentBal) }))
+                                setForm((f) => ({ ...f, amount_received: String(availableBal) }))
                                 setFieldErrors((fe) => ({ ...fe, amount_received: '' }))
                               }}
                               className="text-[11px] font-medium text-primary hover:underline"
                             >
-                              Pay Full
+                              Use Full
                             </button>
                           )}
                         </div>
                       )}
                     </div>
+                    {currentBal !== null && pendingBal > 0 && (
+                      <p className="mb-1.5 text-[11px] text-status-warning">Pending collections reserved: {formatBaseAmount(pendingBal)} (invoice balance {formatBaseAmount(currentBal)})</p>
+                    )}
                     <input
                       type="number"
                       min={MIN_COLLECTION_AMOUNT}
@@ -1421,10 +1438,12 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
                           setFieldErrors((fe) => ({ ...fe, amount_received: 'Amount received cannot be negative.' }))
                         } else if (Number(val) < MIN_COLLECTION_AMOUNT) {
                           setFieldErrors((fe) => ({ ...fe, amount_received: `Amount received must be at least ${formatBaseAmount(MIN_COLLECTION_AMOUNT)}.` }))
-                        } else if (currentBal !== null && Number(val) > currentBal) {
+                        } else if (availableBal !== null && availableBal <= 0) {
+                          setFieldErrors((fe) => ({ ...fe, amount_received: 'This invoice already has pending collections covering the remaining balance.' }))
+                        } else if (availableBal !== null && Number(val) > availableBal) {
                           setFieldErrors((fe) => ({
                             ...fe,
-                            amount_received: `Amount exceeds invoice balance (${formatBaseAmount(currentBal)}).`,
+                            amount_received: `Amount exceeds available collectible balance (${formatBaseAmount(availableBal)}).`,
                           }))
                         }
                       }}

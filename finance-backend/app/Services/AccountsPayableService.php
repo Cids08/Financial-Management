@@ -836,7 +836,7 @@ class AccountsPayableService
             }
 
             foreach ($data['proposals'] as $proposal) {
-                $bill = AccountsPayable::findOrFail($proposal['ap_id']);
+                $bill = AccountsPayable::lockForUpdate()->findOrFail($proposal['ap_id']);
 
                 // "No Document, No Payment" — enforce at execution time as well,
                 // even if the wizard already filtered the proposal list, to guard
@@ -848,12 +848,31 @@ class AccountsPayableService
                     );
                 }
 
+                $pendingDisbursements = (float) Disbursement::query()
+                    ->where('ap_id', $bill->id)
+                    ->whereIn('status', ['Pending', 'Approved'])
+                    ->lockForUpdate()
+                    ->sum('amount_paid');
+                $availableToPay = max(0, (float) $bill->remaining_balance - $pendingDisbursements);
+                $amountToPay = (float) $proposal['amount_to_pay'];
+                if ($amountToPay > $availableToPay) {
+                    throw new RuntimeException(
+                        sprintf(
+                            'Bill "%s" only has ₱%s available after pending disbursements (remaining ₱%s, pending/approved ₱%s).',
+                            $bill->invoice_number,
+                            number_format($availableToPay, 2),
+                            number_format((float) $bill->remaining_balance, 2),
+                            number_format($pendingDisbursements, 2)
+                        )
+                    );
+                }
+
                 $disbursement = $this->disbursementService->create([
                     'ap_id'           => $bill->id,
                     'source_type'     => 'ap',
                     'cash_account_id' => $data['cash_account_id'],
                     'payee'           => $bill->supplier?->supplier_name ?? $bill->supplier?->name ?? 'Unknown',
-                    'amount_paid'     => $proposal['amount_to_pay'],
+                    'amount_paid'     => $amountToPay,
                     'payment_method'  => $data['payment_method'],
                     'payment_date'    => $data['payment_date'],
                     'department_id'   => $data['department_id'] ?? null,

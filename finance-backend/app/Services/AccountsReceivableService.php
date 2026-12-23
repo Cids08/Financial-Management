@@ -51,7 +51,10 @@ class AccountsReceivableService
             ->update(['status' => 'Overdue']);
 
         $query = AccountsReceivable::query()->with(['customer', 'collector'])
-            ->withCount(['supportingDocuments as supporting_documents_count']);
+            ->withCount(['supportingDocuments as supporting_documents_count'])
+            ->withSum(['collections as pending_collections_total' => function ($q) {
+                $q->where('status', 'Pending')->whereNull('deleted_at');
+            }], 'amount_received');
 
         // Soft-deleted rows are excluded by default via SoftDeletes' global
         // scope. is_archived is a separate flag — only filter on it when the

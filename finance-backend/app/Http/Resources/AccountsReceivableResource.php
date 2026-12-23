@@ -29,6 +29,7 @@ class AccountsReceivableResource extends JsonResource
             'due_date' => $this->due_date?->toDateString(),
             'original_amount' => (float) $this->original_amount,
             'balance' => (float) $this->remaining_balance,
+            'pending_collections' => (float) ($this->pending_collections_total ?? 0),
             'payment_method' => $this->payment_method,
             'payment_terms' => $this->payment_terms,
             'purchase_order_no' => $this->purchase_order_no,

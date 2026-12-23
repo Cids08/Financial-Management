@@ -91,12 +91,25 @@ class CollectionService
                 ]);
             }
 
-            if (Money::comp((string) $data['amount_received'], (string) $ar->remaining_balance, 2) > 0) {
+            $pendingCollections = (string) Collection::query()
+                ->where('ar_id', $ar->id)
+                ->where('status', Collection::STATUS_PENDING)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->sum('amount_received');
+            $availableToCollect = Money::sub((string) $ar->remaining_balance, $pendingCollections, 2);
+            if (Money::comp($availableToCollect, '0', 2) < 0) {
+                $availableToCollect = '0.00';
+            }
+
+            if (Money::comp((string) $data['amount_received'], $availableToCollect, 2) > 0) {
                 throw ValidationException::withMessages([
                     'amount_received' => sprintf(
-                        'Amount received (%.2f) exceeds the invoice\'s remaining balance (%.2f).',
+                        'Amount received (%.2f) exceeds available collectible balance (%.2f). Remaining balance: %.2f, pending collections: %.2f.',
                         $data['amount_received'],
-                        $ar->remaining_balance
+                        $availableToCollect,
+                        $ar->remaining_balance,
+                        $pendingCollections
                     ),
                 ]);
             }
@@ -180,15 +193,30 @@ class CollectionService
         // here and then get silently floored at confirm() — while the cash
         // account and journal entry still carried the inflated figure.
         if (array_key_exists('amount_received', $data)) {
-            $ar = AccountsReceivable::query()->find($collection->ar_id);
-            if ($ar && Money::comp((string) $data['amount_received'], (string) $ar->remaining_balance, 2) > 0) {
-                throw ValidationException::withMessages([
-                    'amount_received' => sprintf(
-                        'Amount received (%.2f) exceeds the invoice\'s remaining balance (%.2f).',
-                        $data['amount_received'],
-                        $ar->remaining_balance
-                    ),
-                ]);
+            $ar = AccountsReceivable::query()->lockForUpdate()->find($collection->ar_id);
+            if ($ar) {
+                $pendingCollections = (string) Collection::query()
+                    ->where('ar_id', $ar->id)
+                    ->where('status', Collection::STATUS_PENDING)
+                    ->whereNull('deleted_at')
+                    ->where('id', '!=', $collection->id)
+                    ->lockForUpdate()
+                    ->sum('amount_received');
+                $availableToCollect = Money::sub((string) $ar->remaining_balance, $pendingCollections, 2);
+                if (Money::comp($availableToCollect, '0', 2) < 0) {
+                    $availableToCollect = '0.00';
+                }
+                if (Money::comp((string) $data['amount_received'], $availableToCollect, 2) > 0) {
+                    throw ValidationException::withMessages([
+                        'amount_received' => sprintf(
+                            'Amount received (%.2f) exceeds available collectible balance (%.2f). Remaining balance: %.2f, other pending collections: %.2f.',
+                            $data['amount_received'],
+                            $availableToCollect,
+                            $ar->remaining_balance,
+                            $pendingCollections
+                        ),
+                    ]);
+                }
             }
         }
 

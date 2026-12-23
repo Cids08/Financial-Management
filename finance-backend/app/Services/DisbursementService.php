@@ -390,10 +390,22 @@ class DisbursementService
                 ]);
             }
 
-            if ($data['amount_paid'] > $ap->remaining_balance) {
+            $pendingDisbursements = (float) Disbursement::query()
+                ->where('ap_id', $ap->id)
+                ->whereIn('status', ['Pending', 'Approved'])
+                ->lockForUpdate()
+                ->sum('amount_paid');
+            $availableToPay = max(0, (float) $ap->remaining_balance - $pendingDisbursements);
+
+            if ((float) $data['amount_paid'] > $availableToPay) {
                 throw ValidationException::withMessages([
-                    'amount_paid' => 'Payment amount cannot exceed the payable\'s remaining balance ('
-                        .number_format((float) ($ap->remaining_balance ?? 0), 2).').',
+                    'amount_paid' => sprintf(
+                        'Payment amount (%.2f) exceeds available payable balance (%.2f). Remaining: %.2f, pending/approved disbursements: %.2f.',
+                        (float) $data['amount_paid'],
+                        $availableToPay,
+                        (float) ($ap->remaining_balance ?? 0),
+                        $pendingDisbursements
+                    ),
                 ]);
             }
 
