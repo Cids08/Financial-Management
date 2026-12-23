@@ -493,8 +493,38 @@ class DisbursementService
             ]);
         }
         return DB::transaction(function () use ($disbursement, $data, $userId) {
+            $disbursement = Disbursement::lockForUpdate()->findOrFail($disbursement->id);
             $original = $disbursement->only(['payee', 'amount_paid', 'cash_account_id', 'department_id', 'ap_id', 'payment_date', 'payment_method', 'reference_number', 'remarks']);
             $newValues = array_intersect_key($data, $original);
+
+            $apId = $data['ap_id'] ?? $disbursement->ap_id;
+            $amountPaid = array_key_exists('amount_paid', $data) ? (float) $data['amount_paid'] : (float) $disbursement->amount_paid;
+            if ($apId) {
+                $ap = AccountsPayable::lockForUpdate()->findOrFail($apId);
+                if ($ap->approved_by === null) {
+                    throw ValidationException::withMessages([
+                        'ap_id' => "Bill {$ap->invoice_number} must be approved before a disbursement can be created against it.",
+                    ]);
+                }
+                $pendingDisbursements = (float) Disbursement::query()
+                    ->where('ap_id', $ap->id)
+                    ->whereIn('status', ['Pending', 'Approved'])
+                    ->where('id', '!=', $disbursement->id)
+                    ->lockForUpdate()
+                    ->sum('amount_paid');
+                $availableToPay = max(0, (float) $ap->remaining_balance - $pendingDisbursements);
+                if ($amountPaid > $availableToPay) {
+                    throw ValidationException::withMessages([
+                        'amount_paid' => sprintf(
+                            'Payment amount (%.2f) exceeds available payable balance (%.2f). Remaining: %.2f, other pending/approved disbursements: %.2f.',
+                            $amountPaid,
+                            $availableToPay,
+                            (float) ($ap->remaining_balance ?? 0),
+                            $pendingDisbursements
+                        ),
+                    ]);
+                }
+            }
 
             $disbursement->update($data);
 
