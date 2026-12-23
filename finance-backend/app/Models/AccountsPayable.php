@@ -107,4 +107,9 @@ class AccountsPayable extends Model
     {
         return $this->belongsTo(User::class, 'deleted_by');
     }
+
+    public function disbursements()
+    {
+        return $this->hasMany(Disbursement::class, 'ap_id');
+    }
 }

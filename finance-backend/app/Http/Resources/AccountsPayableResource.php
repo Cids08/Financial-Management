@@ -25,6 +25,7 @@ class AccountsPayableResource extends JsonResource
             'amount' => (float) $this->original_amount,
             'paid_amount' => (float) $this->paid_amount,
             'remaining_balance' => (float) $this->remaining_balance,
+            'pending_disbursements' => (float) ($this->pending_disbursements_total ?? 0),
             // Mirrors AccountsReceivableResource — potential penalty, shows
             // on the frontend only once the bill is marked Overdue.
             'penalty_rate' => (float) $this->penalty_rate,

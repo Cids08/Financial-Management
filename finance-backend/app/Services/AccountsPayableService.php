@@ -45,7 +45,12 @@ class AccountsPayableService
             ->where('status', '!=', 'Overdue')
             ->update(['status' => 'Overdue']);
 
-        $query = AccountsPayable::query()->with(['supplier', 'account', 'creator', 'approver'])->latest('invoice_date');
+        $query = AccountsPayable::query()
+            ->with(['supplier', 'account', 'creator', 'approver'])
+            ->withSum(['disbursements as pending_disbursements_total' => function ($q) {
+                $q->whereIn('status', ['Pending', 'Approved']);
+            }], 'amount_paid')
+            ->latest('invoice_date');
 
         return $withArchived
             ? $query->onlyTrashed()->get()

@@ -414,11 +414,13 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
     const list = await loadCashAccounts()
     setPayTarget(bill)
     const rem = Number(bill.remaining_balance ?? bill.amount ?? 0)
+    const pending = Number(bill.pending_disbursements || 0)
+    const available = Math.max(0, rem - pending)
     setPayForm({
       cash_account_id: list[0]?.id ? String(list[0].id) : '',
       payment_method: bill.payment_method || 'Bank Transfer',
       payment_date: new Date().toISOString().split('T')[0],
-      amount_to_pay: rem > 0 ? String(rem) : '',
+      amount_to_pay: available > 0 ? String(available) : '',
       remarks: '',
     })
     setPayError('')
@@ -437,9 +439,15 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
       setPayError(`Payment amount must be at least ${formatCurrency(MIN_COLLECTION_AMOUNT)}.`)
       return
     }
-    const maxPayable = Number(payTarget.remaining_balance ?? payTarget.amount ?? 0)
+    const rem = Number(payTarget.remaining_balance ?? payTarget.amount ?? 0)
+    const pending = Number(payTarget.pending_disbursements || 0)
+    const maxPayable = Math.max(0, rem - pending)
+    if (maxPayable <= 0) {
+      setPayError('This bill already has pending disbursement(s) covering the remaining balance.')
+      return
+    }
     if (amt > maxPayable) {
-      setPayError(`Payment amount cannot exceed the remaining balance (${formatCurrency(maxPayable)}).`)
+      setPayError(`Payment amount cannot exceed available balance (${formatCurrency(maxPayable)}).`)
       return
     }
     const selectedAcc = wizardCashAccounts.find((a) => String(a.id) === String(payForm.cash_account_id))
@@ -1028,17 +1036,30 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
                     <RowActions>
                       {canApprove && !r.is_archived && !r.approved_by && r.status !== 'Cancelled' && <Button variant="primary" size="sm" onClick={() => openDetail(r)} aria-label={'Review bill ' + r.invoice_number}>Review</Button>}
                       {/* Pay Button for any Approved / Partially Paid / Overdue bill with remaining balance */}
-                      {!r.is_archived && r.status !== 'Cancelled' && (r.approved_by || r.status === 'Partially Paid') && Number(r.remaining_balance) > 0 && (
-                        <div className="flex items-center justify-end gap-2">
-                          <Tooltip label={`Pay remaining balance (${formatCurrency(r.remaining_balance)})`} align="start">
-                            <Button variant="primary" size="sm" icon={Wallet}
-                              onClick={() => openPayBill(r)}
-                              disabled={actionBusyId === r.ap_id}
-                              aria-label={'Pay bill ' + r.invoice_number}
-                            >Pay</Button>
-                          </Tooltip>
-                        </div>
-                      )}
+                      {!r.is_archived && r.status !== 'Cancelled' && (r.approved_by || r.status === 'Partially Paid') && Number(r.remaining_balance) > 0 && (() => {
+                        const pendingDisb = Number(r.pending_disbursements || 0)
+                        const availableToPay = Math.max(0, Number(r.remaining_balance || 0) - pendingDisb)
+                        if (availableToPay <= 0) {
+                          return (
+                            <Tooltip label={`Pending disbursement covers remaining balance (${formatCurrency(pendingDisb)} pending)`} align="start">
+                              <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-[10px] font-semibold text-status-warning whitespace-nowrap">
+                                Pending DV
+                              </span>
+                            </Tooltip>
+                          )
+                        }
+                        return (
+                          <div className="flex items-center justify-end gap-2">
+                            <Tooltip label={pendingDisb > 0 ? `Pay available balance (${formatCurrency(availableToPay)}). ${formatCurrency(pendingDisb)} already in pending disbursement.` : `Pay remaining balance (${formatCurrency(r.remaining_balance)})`} align="start">
+                              <Button variant="primary" size="sm" icon={Wallet}
+                                onClick={() => openPayBill(r)}
+                                disabled={actionBusyId === r.ap_id}
+                                aria-label={'Pay bill ' + r.invoice_number}
+                              >Pay</Button>
+                            </Tooltip>
+                          </div>
+                        )
+                      })()}
 
                       <div className="flex items-center justify-end gap-1">
                       {/* Active rows keep the full working set. Only ARCHIVED
@@ -1492,6 +1513,9 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
                 <DetailRow label="Original Amount" value={formatCurrency(detailRecord.amount)} />
                 <DetailRow label="Paid Amount" value={formatCurrency(detailRecord.paid_amount)} />
                 <DetailRow label="Remaining Balance" value={formatCurrency(detailRecord.remaining_balance)} />
+                {Number(detailRecord.pending_disbursements || 0) > 0 && (
+                  <DetailRow label="Pending Disbursements" value={<span className="text-status-warning font-semibold">{formatCurrency(detailRecord.pending_disbursements)}</span>} />
+                )}
                 <DetailRow label="Penalty Rate" value={detailRecord.penalty_rate ? `${detailRecord.penalty_rate}%` : '—'} />
                 {isOverdueBill(detailRecord) ? (
                   <DetailRow label="Penalty Amount" value={formatCurrency(detailRecord.penalty_amount)} />
