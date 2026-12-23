@@ -1437,7 +1437,7 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
                 </button>
               </>
             )}
-            {detailRecord && !detailRecord.is_archived && detailRecord.status !== 'Cancelled' && (detailRecord.approved_by || detailRecord.status === 'Partially Paid') && Number(detailRecord.remaining_balance) > 0 && (() => {
+            {detailRecord && canManage && !detailRecord.is_archived && detailRecord.status !== 'Cancelled' && (detailRecord.approved_by || detailRecord.status === 'Partially Paid') && Number(detailRecord.remaining_balance) > 0 && (() => {
               const pendingDisb = Number(detailRecord.pending_disbursements || 0)
               const availableToPay = Math.max(0, Number(detailRecord.remaining_balance || 0) - pendingDisb)
               if (availableToPay <= 0) {

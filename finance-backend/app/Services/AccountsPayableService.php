@@ -851,7 +851,6 @@ class AccountsPayableService
                 $pendingDisbursements = (float) Disbursement::query()
                     ->where('ap_id', $bill->id)
                     ->whereIn('status', ['Pending', 'Approved'])
-                    ->lockForUpdate()
                     ->sum('amount_paid');
                 $availableToPay = max(0, (float) $bill->remaining_balance - $pendingDisbursements);
                 $amountToPay = (float) $proposal['amount_to_pay'];

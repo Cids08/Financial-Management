@@ -393,7 +393,6 @@ class DisbursementService
             $pendingDisbursements = (float) Disbursement::query()
                 ->where('ap_id', $ap->id)
                 ->whereIn('status', ['Pending', 'Approved'])
-                ->lockForUpdate()
                 ->sum('amount_paid');
             $availableToPay = max(0, (float) $ap->remaining_balance - $pendingDisbursements);
 
@@ -510,7 +509,6 @@ class DisbursementService
                     ->where('ap_id', $ap->id)
                     ->whereIn('status', ['Pending', 'Approved'])
                     ->where('id', '!=', $disbursement->id)
-                    ->lockForUpdate()
                     ->sum('amount_paid');
                 $availableToPay = max(0, (float) $ap->remaining_balance - $pendingDisbursements);
                 if ($amountPaid > $availableToPay) {

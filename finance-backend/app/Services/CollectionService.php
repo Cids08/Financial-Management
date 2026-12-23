@@ -95,7 +95,6 @@ class CollectionService
                 ->where('ar_id', $ar->id)
                 ->where('status', Collection::STATUS_PENDING)
                 ->whereNull('deleted_at')
-                ->lockForUpdate()
                 ->sum('amount_received');
             $availableToCollect = Money::sub((string) $ar->remaining_balance, $pendingCollections, 2);
             if (Money::comp($availableToCollect, '0', 2) < 0) {
@@ -200,7 +199,6 @@ class CollectionService
                     ->where('status', Collection::STATUS_PENDING)
                     ->whereNull('deleted_at')
                     ->where('id', '!=', $collection->id)
-                    ->lockForUpdate()
                     ->sum('amount_received');
                 $availableToCollect = Money::sub((string) $ar->remaining_balance, $pendingCollections, 2);
                 if (Money::comp($availableToCollect, '0', 2) < 0) {
