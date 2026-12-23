@@ -1449,16 +1449,27 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
                 </button>
               </>
             )}
-            {detailRecord && !detailRecord.is_archived && detailRecord.status !== 'Cancelled' && (detailRecord.approved_by || detailRecord.status === 'Partially Paid') && Number(detailRecord.remaining_balance) > 0 && (
-              <button
-                type="button"
-                onClick={() => { const target = detailRecord; closeDetail(); openPayBill(target) }}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-primary hover:bg-primary-hover text-black shadow-sm transition-all duration-150 active:scale-95"
-              >
-                <Wallet size={16} />
-                Pay Bill ({formatCurrency(detailRecord.remaining_balance)})
-              </button>
-            )}
+            {detailRecord && !detailRecord.is_archived && detailRecord.status !== 'Cancelled' && (detailRecord.approved_by || detailRecord.status === 'Partially Paid') && Number(detailRecord.remaining_balance) > 0 && (() => {
+              const pendingDisb = Number(detailRecord.pending_disbursements || 0)
+              const availableToPay = Math.max(0, Number(detailRecord.remaining_balance || 0) - pendingDisb)
+              if (availableToPay <= 0) {
+                return (
+                  <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-1 text-xs font-semibold text-status-warning">
+                    Pending disbursement covers balance
+                  </span>
+                )
+              }
+              return (
+                <button
+                  type="button"
+                  onClick={() => { const target = detailRecord; closeDetail(); openPayBill(target) }}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-primary hover:bg-primary-hover text-black shadow-sm transition-all duration-150 active:scale-95"
+                >
+                  <Wallet size={16} />
+                  {pendingDisb > 0 ? `Pay Available (${formatCurrency(availableToPay)})` : `Pay Bill (${formatCurrency(detailRecord.remaining_balance)})`}
+                </button>
+              )
+            })()}
             {detailRecord && !detailRecord.is_archived && canEditBill(detailRecord) && (
               <Button variant="secondary" size="md" icon={Pencil} onClick={() => { const t = detailRecord; closeDetail(); openEdit(t) }}>Edit</Button>
             )}
