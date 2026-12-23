@@ -262,7 +262,7 @@ export default function Disbursements({ title = 'Disbursements', crumbs = ['Fina
   const [dDetailRecord, setDDetailRecord] = useState(null)
   const [dSubmitting, setDSubmitting] = useState(false)
   const [dActionError, setDActionError] = useState('')
-  const [dActionSuccess, setDActionSuccess] = useState('')
+  const toast = useToast()
 
   useEffect(() => {
     if (!dActionError) return
@@ -480,11 +480,9 @@ export default function Disbursements({ title = 'Disbursements', crumbs = ['Fina
     if (releasingId) return
     setReleasingId(id)
     setDActionError('')
-    setDActionSuccess('')
     try {
       await releaseDisbursement(id)
-      setDActionSuccess('Disbursement released successfully! Payment journal entry posted to General Ledger.')
-      setTimeout(() => setDActionSuccess(''), 7000)
+      toast.success('Disbursement released successfully. Payment journal entry posted to General Ledger.')
       if (isDetail) closeDisbursementDetail()
     } catch (err) {
       setDActionError(err?.message || err?.response?.data?.message || 'Failed to release disbursement.')
@@ -497,11 +495,9 @@ export default function Disbursements({ title = 'Disbursements', crumbs = ['Fina
     if (approvingId) return
     setApprovingId(id)
     setDActionError('')
-    setDActionSuccess('')
     try {
       await approveDisbursement(id)
-      setDActionSuccess('Disbursement approved successfully! It is now ready for release.')
-      setTimeout(() => setDActionSuccess(''), 7000)
+      toast.success('Disbursement approved successfully. It is now ready for release.')
       if (isDetail) closeDisbursementDetail()
     } catch (err) {
       setDActionError(err?.message || err?.response?.data?.message || 'Failed to approve disbursement.')
@@ -569,17 +565,7 @@ export default function Disbursements({ title = 'Disbursements', crumbs = ['Fina
         </div>
       </div>
 
-      {dActionSuccess && (
-        <div className="flex items-center justify-between gap-2 p-3 bg-status-success-bg border border-status-success-border rounded-lg text-status-success text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-status-success shrink-0" />
-            <span>{dActionSuccess}</span>
-          </div>
-          <button type="button" onClick={() => setDActionSuccess('')} className="text-muted hover:text-ink">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+
 
       {(error || dActionError) && (
         <div className="fixed top-4 right-4 z-[100] max-w-sm flex items-start justify-between gap-2 p-3 bg-status-danger-bg border border-status-danger-border rounded-lg shadow-card text-status-danger text-xs sm:text-sm animate-fadeIn">

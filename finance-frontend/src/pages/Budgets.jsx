@@ -225,8 +225,7 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
   const company = useCompany()
   const { fiscalYear: settingsFiscalYear } = company
   const [serverError, setServerError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
-  const [successVisible, setSuccessVisible] = useState(false)   // drives fade-in / fade-out
+  // success feedback uses global toast   // drives fade-in / fade-out
   const successTimers = useRef([])
   const [fieldErrors, setFieldErrors] = useState({})
   const [dateErrors, setDateErrors] = useState({ start_date: '', end_date: '' })
@@ -702,8 +701,6 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
     setActionBusyId(null)
     if (result.success) {
       const budgetLabel = b.budget_name ? `Budget "${b.budget_name}" (${b.budget_code})` : 'Budget'
-      setSuccessMessage(`${budgetLabel} approved successfully and is now Active.`)
-      setTimeout(() => setSuccessMessage(''), 5000)
       showSuccess(`${budgetLabel} approved successfully and is now Active.`)
       fetchStats()
       setDetailRecord((prev) => (prev && prev.budget_id === id ? result.data : prev))
@@ -728,8 +725,7 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
     setActionBusyId(null)
     if (result.success) {
       const budgetLabel = rejectTarget.budget_name ? `Budget "${rejectTarget.budget_name}" (${rejectTarget.budget_code})` : 'Budget'
-      setSuccessMessage(`${budgetLabel} has been rejected.`)
-      setTimeout(() => setSuccessMessage(''), 5000)
+      toast.success(`${budgetLabel} has been rejected.`)
       showSuccess(`${budgetLabel} has been rejected.`)
       fetchStats()
       setDetailRecord((prev) => (prev && prev.budget_id === id ? result.data : prev))
@@ -877,19 +873,7 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
         <div className="rounded-lg border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">{error}</div>
       )}
 
-      {successMessage && (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-lg border border-status-success-border bg-status-success-bg px-3.5 py-2.5 text-xs text-status-success transition-all duration-500 ${
-            successVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={15} className="text-status-success shrink-0" />
-            <span>{successMessage}</span>
-          </div>
-          <button type="button" onClick={dismissSuccess} className="shrink-0 font-medium underline">Dismiss</button>
-        </div>
-      )}
+
 
       {pageNotice && (
         <div className="flex items-start justify-between gap-3 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning">

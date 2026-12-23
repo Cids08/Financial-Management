@@ -21,6 +21,7 @@ import { useDataUpdates } from '../hooks/useDataUpdates'
 import { useHighlightRow } from '../hooks/useHighlightRow'
 import { useProfile } from '../hooks/useProfile'
 import { useCompany } from '../context/CompanyContext'
+import { useToast } from '../context/ToastContext'
 import DeletePermanentButton from '../components/DeletePermanentButton'
 import RetentionCountdown from '../components/RetentionCountdown'
 // NOTE: the shared formatters.formatDateTime renders en-US, while this page's
@@ -771,6 +772,7 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
         }
         closeModal()
         refetch()
+        toast.success('Collection recorded and submitted for confirmation.')
       } else {
         const payload = {
           ar_id: arId,
@@ -801,6 +803,7 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
         }
         closeModal()
         refetch()
+        toast.success('Collection updated.')
       }
     } catch (err) {
       setFormError(err.message || 'Network error.')
@@ -821,8 +824,9 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
       const json = await res.json()
       if (!json.success) throw new Error(json.message)
       refetch()
+      toast.success(url.includes('/restore') ? 'Collection restored.' : 'Collection moved to archive.')
     } catch (err) {
-      alert(err.message)
+      toast.error(err.message || 'Action failed.')
     }
   }
 
@@ -839,6 +843,7 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
       const json = await res.json()
       if (!res.ok || !json.success) throw new Error(Object.values(json.errors ?? {})[0]?.[0] || json.message || 'Unable to verify receipt.')
       setVerifyTarget(null); refetch()
+      toast.success('Receipt verification saved.')
     } catch (error) { setActionError(error.message) }
     finally { setActioning(false) }
   }
@@ -853,6 +858,7 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
       if (!json.success) throw new Error(Object.values(json.errors ?? {})[0]?.[0] || json.message || 'Failed to confirm.')
       closeConfirm()
       refetch()
+      toast.success('Collection confirmed and posted to General Ledger.')
     } catch (err) {
       setActionError(err.message)
     } finally {
@@ -873,6 +879,7 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
       if (!json.success) throw new Error(Object.values(json.errors ?? {})[0]?.[0] || json.message || 'Failed to cancel.')
       closeCancel()
       refetch()
+      toast.success('Collection cancelled.')
     } catch (err) {
       setActionError(err.message)
     } finally {

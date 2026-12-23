@@ -31,6 +31,7 @@ import { useCompany } from '../context/CompanyContext'
 import { useProfile } from '../hooks/useProfile'
 import { usePrivacy } from '../context/PrivacyContext'
 import { useSearchParams } from 'react-router-dom'
+import { useToast } from '../context/ToastContext'
 
 
 const PAYMENT_METHODS = ['Bank Transfer', 'Check', 'Cash', 'GCash']
@@ -368,7 +369,7 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
   const [fieldErrors, setFieldErrors] = useState({})
   const [dateErrors, setDateErrors] = useState({ invoice_date: '', due_date: '' })
   const [detailRecord, setDetailRecord] = useState(null)
-  const [successMessage, setSuccessMessage] = useState('')
+  const toast = useToast()
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectSubmitting, setRejectSubmitting] = useState(false)
@@ -813,8 +814,7 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
   const handleApprove = async (r) => {
     const result = await approveBill(r.ap_id)
     if (result.success) {
-      setSuccessMessage(`Bill ${r.invoice_number} approved successfully and posted to General Ledger.`)
-      setTimeout(() => setSuccessMessage(''), 5000)
+      toast.success(`Bill ${r.invoice_number} approved and posted to General Ledger.`)
       if (detailRecord?.ap_id === r.ap_id) {
         setDetailRecord(result.bill)
       }
@@ -833,8 +833,7 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
     const result = await rejectBill(rejectTarget.ap_id, rejectReason)
     setRejectSubmitting(false)
     if (result.success) {
-      setSuccessMessage(`Bill ${rejectTarget.invoice_number} was rejected.`)
-      setTimeout(() => setSuccessMessage(''), 5000)
+      toast.success(`Bill ${rejectTarget.invoice_number} was rejected.`)
       if (detailRecord?.ap_id === rejectTarget.ap_id) {
         setDetailRecord(result.bill)
       }
@@ -871,17 +870,6 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
 
       </div>
 
-      {successMessage && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs font-medium text-status-success animate-fadeIn">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-status-success shrink-0" />
-            <span>{successMessage}</span>
-          </div>
-          <button type="button" onClick={() => setSuccessMessage('')} className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400">
-            <X size={14} />
-          </button>
-        </div>
-      )}
 
       {billsError && (
         <div className="rounded-lg border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
