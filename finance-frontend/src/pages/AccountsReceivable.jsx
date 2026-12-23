@@ -1265,6 +1265,9 @@ export default function AccountsReceivable({ title = 'Accounts Receivable', crum
               <div className="px-3 py-2">
                 <DetailRow label="Original Amount" value={formatCurrency(detailRecord.original_amount)} />
                 <DetailRow label="Balance" value={formatCurrency(detailRecord.balance)} />
+                {Number(detailRecord.pending_collections || 0) > 0 && (
+                  <DetailRow label="Pending Collections" value={<span className="text-status-warning font-semibold">{formatCurrency(detailRecord.pending_collections)}</span>} />
+                )}
                 <DetailRow label="Payment Method" value={detailRecord.payment_method} />
                 <DetailRow label="Payment Terms" value={detailRecord.payment_terms} />
                 <DetailRow label="Purchase Order No." value={detailRecord.purchase_order_no} />

@@ -428,7 +428,8 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
             return false
           }
           const bal = Number(ar.balance ?? ar.remaining_balance ?? 0)
-          if (bal <= 0) return false // fully paid — skip
+          const pending = Number(ar.pending_collections ?? 0)
+          if ((bal - pending) <= 0) return false // fully paid or fully covered by pending collections
           if (overdueOnly && !isOverdueAR(ar)) return false
           if (!search) return true
           return (
@@ -492,7 +493,9 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
     const awaitingCount = assignedInvoices.filter((ar) => {
       if (isCollectorUser && userCollectorId && String(ar.collector_id) !== String(userCollectorId)) return false
       if (collectorFilter !== 'all' && String(ar.collector_id) !== String(collectorFilter)) return false
-      return Number(ar.balance ?? ar.remaining_balance ?? 0) > 0
+      const bal = Number(ar.balance ?? ar.remaining_balance ?? 0)
+      const pending = Number(ar.pending_collections ?? 0)
+      return (bal - pending) > 0
     }).length
 
     // Always the live set: cards describe working records, never the trash.
@@ -1110,6 +1113,8 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
                   // Render every counted queue record for all authorized viewers.
                   const ar = row
                   const bal = Number(ar.balance ?? ar.remaining_balance ?? 0)
+                  const pending = Number(ar.pending_collections ?? 0)
+                  const available = Math.max(0, bal - pending)
                   const isOverdue = isOverdueAR(ar)
                   return (
                     <tr key={ar._qKey} className="border-b border-border last:border-0 bg-violet-50/20 dark:bg-violet-500/[0.04] hover:bg-violet-50/40 dark:hover:bg-violet-500/[0.08] transition-colors duration-150">
@@ -1135,9 +1140,9 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap font-semibold tabular-nums">
                         <span className={isOverdue ? 'text-status-danger' : 'text-ink'}>
-                          {formatCurrency(bal)}
+                          {formatCurrency(available)}
                         </span>
-                        <p className="text-[10px] text-muted font-normal">balance to collect</p>
+                        <p className="text-[10px] text-muted font-normal">{pending > 0 ? `${formatCurrency(pending)} pending` : 'available to collect'}</p>
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
@@ -1145,15 +1150,19 @@ export default function Collections({ title = 'Collections', crumbs = ['Financia
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <button
-                          type="button"
-                          disabled={!hasPermission('collections.manage')}
-                          onClick={() => openCollect(ar)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-black hover:bg-primary-hover active:scale-95 transition-all duration-150 shadow-sm"
-                        >
-                          <HandCoins size={13} />
-                          Collect
-                        </button>
+                        {available <= 0 ? (
+                          <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-[10px] font-semibold text-status-warning whitespace-nowrap">Pending covers balance</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!hasPermission('collections.manage')}
+                            onClick={() => openCollect(ar)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-black hover:bg-primary-hover active:scale-95 transition-all duration-150 shadow-sm"
+                          >
+                            <HandCoins size={13} />
+                            Collect
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )
