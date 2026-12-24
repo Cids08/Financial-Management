@@ -6,6 +6,7 @@ import OtpInput from '../components/OtpInput'
 import { useAuth } from '../hooks/useAuth'
 import { useCountdown, formatCountdown } from '../hooks/useCountdown'
 import { useTheme } from '../context/ThemeContext'
+import { useToast } from '../context/ToastContext'
 
 import companyLogo from '../assets/logo.svg'
 
@@ -30,6 +31,7 @@ export default function Login() {
     twoFactorPending, verifyTwoFactor, resendTwoFactor, cancelTwoFactor,
   } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const toast = useToast()
   const location = useLocation()
   // Set by SingleTabSessionGuard when another tab superseded this one's
   // login. Read here so the sign-in page can explain why the session ended.
@@ -37,7 +39,6 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '', website: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [code, setCode] = useState('')
-  const [resendMessage, setResendMessage] = useState('')
   // Timestamp when the login form mounted  -  sent alongside the submit so
   // the backend honeypot middleware can reject submissions that arrive
   // faster than a human could realistically fill the form.
@@ -73,18 +74,15 @@ export default function Login() {
   }
 
   const handleResend = async () => {
-    setResendMessage('')
     setCode('')
     const result = await resendTwoFactor()
     if (result.success) {
-      setResendMessage('A new code has been sent.')
-      setTimeout(() => setResendMessage(''), 3000)
+      toast.success('A new code has been sent.')
     }
   }
 
   const handleBack = () => {
     setCode('')
-    setResendMessage('')
     cancelTwoFactor()
   }
 
@@ -341,12 +339,6 @@ export default function Login() {
                 <AuthErrorMessage retryAfter={retryAfter} message={error} />
               </div>
             )}
-            {resendMessage && (
-              <div role="status" className="mt-5 px-4 py-3 rounded-xl bg-status-success-bg border border-status-success-border text-xs leading-5 text-status-success">
-                {resendMessage}
-              </div>
-            )}
-
             <form onSubmit={handleVerify} className="mt-8 space-y-5">
               <OtpInput
                 length={6}

@@ -17,6 +17,7 @@ import { useDepartments } from '../hooks/useDepartments'
 import { usePermissions } from '../context/PermissionsContext'
 import { formatCurrency } from '../utils/formatters'
 import { MIN_INVOICE_AMOUNT, minHint } from '../utils/business'
+import { useToast } from '../context/ToastContext'
 
 const PER_PAGE = 20
 const INPUT = 'w-full h-9 px-3 rounded-lg border border-border bg-bg text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/50'
@@ -50,7 +51,7 @@ export default function BudgetRequests({ crumbs }) {
   const [fieldErrors, setFieldErrors] = useState({})
   const [detail, setDetail] = useState(null)
   const [documentTarget, setDocumentTarget] = useState(null)
-  const [notice, setNotice] = useState('')
+  const toast = useToast()
 
   const load = (p = page) => fetchRequests({ search: search || undefined, status: status === 'all' ? undefined : status, archived: showArchived ? 1 : undefined }, p, PER_PAGE)
   useEffect(() => { fetchStats() }, [fetchStats])
@@ -58,7 +59,7 @@ export default function BudgetRequests({ crumbs }) {
   useEffect(() => { const t = setTimeout(() => { setPage(1); load(1) }, 300); return () => clearTimeout(t) }, [search, status, showArchived]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = async () => { await Promise.all([load(page), fetchStats()]) }
-  const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(''), 5000) }
+  const flash = (msg) => toast.success(msg)
   const openCreate = () => { setForm(empty()); setPlanFile(null); setFieldErrors({}); setModal({ mode: 'create' }) }
   const openEdit = (r) => { setForm({ department_id: r.department_id, request_type: r.request_type, fiscal_year: r.fiscal_year, requested_amount: r.requested_amount, purpose: r.purpose || '', remarks: r.remarks || '' }); setPlanFile(null); setFieldErrors({}); setModal({ mode: 'edit', record: r }) }
   const openApprove = (r) => { setApproval(emptyApproval(r)); setFieldErrors({}); setModal({ mode: 'approve', record: r }) }
@@ -130,7 +131,6 @@ export default function BudgetRequests({ crumbs }) {
         </div>
       </div>
 
-      {notice && <div className="rounded-lg border border-status-success-border bg-status-success-bg px-4 py-3 text-sm text-status-success">{notice}</div>}
       {error && <div className="rounded-lg border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger">{error}</div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

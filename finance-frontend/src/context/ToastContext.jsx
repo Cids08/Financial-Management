@@ -1,7 +1,14 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
 
 const ToastContext = createContext(null)
+
+export const TOAST_EVENT = 'fms:toast'
+
+export function emitToast(type, message, opts = {}) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: { type, message, opts } }))
+}
 
 const STYLES = {
   success: {
@@ -58,6 +65,8 @@ function ToastItem({ toast, onClose }) {
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const timers = useRef(new Map())
+  const lastSuccessAt = useRef(0)
+  const lastAutoRef = useRef(null)
 
   const remove = useCallback((id) => {
     const t = timers.current.get(id)
@@ -67,7 +76,22 @@ export function ToastProvider({ children }) {
 
   const push = useCallback((type, message, opts = {}) => {
     if (!message) return
+    const now = Date.now()
+    if (opts.auto && type === 'success') {
+      if (now - lastSuccessAt.current < 1200) return
+      lastSuccessAt.current = now
+    } else if (type === 'success') {
+      lastSuccessAt.current = now
+      const auto = lastAutoRef.current
+      if (auto && now - auto.at < 1500) {
+        lastAutoRef.current = null
+        remove(auto.id)
+      }
+    }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    if (opts.auto && type === 'success') {
+      lastAutoRef.current = { id, at: now }
+    }
     const duration = opts.duration ?? (type === 'error' ? 7000 : 4000)
     setToasts((prev) => [...prev, { id, type, message }])
     if (duration > 0) {
@@ -75,6 +99,15 @@ export function ToastProvider({ children }) {
     }
     return id
   }, [remove])
+
+  useEffect(() => {
+    const handle = (e) => {
+      const { type, message, opts } = e.detail || {}
+      push(type, message, opts)
+    }
+    window.addEventListener(TOAST_EVENT, handle)
+    return () => window.removeEventListener(TOAST_EVENT, handle)
+  }, [push])
 
   const api = useMemo(() => ({
     success: (msg, opts) => push('success', msg, opts),

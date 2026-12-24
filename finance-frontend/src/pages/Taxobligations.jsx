@@ -30,6 +30,7 @@ import RetentionCountdown from '../components/RetentionCountdown'
 import { usePrivacy } from '../context/PrivacyContext'
 import { useProfile } from '../hooks/useProfile'
 import { useCompany } from '../context/CompanyContext'
+import { useToast } from '../context/ToastContext'
 
 const pad = (n) => String(n).padStart(2, '0')
 const QUARTER_LABELS = { 1: 'Q1 (Jan - Mar)', 2: 'Q2 (Apr - Jun)', 3: 'Q3 (Jul - Sep)', 4: 'Q4 (Oct - Dec)' }
@@ -270,7 +271,7 @@ export default function TaxObligations({ title = 'Tax Obligations', crumbs = ['C
 
   // Periodic schedule generation & reporting
   const [showScheduleModal, setShowScheduleModal] = useState(false)
-  const [scheduleNotice, setScheduleNotice] = useState('')
+  const toast = useToast()
   const [showReportModal, setShowReportModal] = useState(false)
 
   // Statutory deadline compliance monitor — backed by the global stats
@@ -660,16 +661,6 @@ export default function TaxObligations({ title = 'Tax Obligations', crumbs = ['C
           >
             Review Urgent Filings
           </button>
-        </div>
-      )}
-
-      {scheduleNotice && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success">
-          <span className="flex items-center gap-1.5 font-medium">
-            <CheckCircle2 size={14} className="shrink-0" />
-            {scheduleNotice}
-          </span>
-          <button type="button" onClick={() => setScheduleNotice('')} className="shrink-0 font-medium underline">Dismiss</button>
         </div>
       )}
 
@@ -1482,7 +1473,7 @@ export default function TaxObligations({ title = 'Tax Obligations', crumbs = ['C
         onGenerate={async (payload) => {
           const res = await generateTaxSchedule(payload)
           if (res?.success) {
-            setScheduleNotice(res.message)
+            toast.success(res.message || 'Tax schedule generated.')
           }
           return res
         }}

@@ -472,8 +472,7 @@ export default function AccountsPayable({ title = 'Accounts Payable', crumbs = [
     setPaySubmitting(false)
 
     if (res.success) {
-      setSuccessMessage(`Disbursement voucher created for ${formatCurrency(amt)} (bill ${payTarget.invoice_number}). Go to Disbursements → Approve → Release to complete payment and mark bill as Paid.`)
-      setTimeout(() => setSuccessMessage(''), 10000)
+      toast.success(`Disbursement voucher created for ${formatCurrency(amt)} (${payTarget.invoice_number}). Approve then release it in Disbursements.`, { duration: 8000 })
       setPayTarget(null)
       if (detailRecord?.ap_id === payTarget.ap_id) {
         setDetailRecord(null)

@@ -13,6 +13,7 @@ import Pagination from '../components/Pagination'
 import OtpInput from '../components/OtpInput'
 import { useProfile } from '../hooks/useProfile'
 import { useAccountSecurity } from '../hooks/useAccountSecurity'
+import { useToast } from '../context/ToastContext'
 import { useCountdown, formatCountdown } from '../hooks/useCountdown'
 import { compressImageToUploadable } from '../utils/fileUpload'
 import { downloadCsv, printTimestamp } from '../utils/print'
@@ -87,15 +88,6 @@ function InlineError({ message }) {
   )
 }
 
-function InlineSuccess({ message }) {
-  if (!message) return null
-  return (
-    <div className="flex items-center gap-1.5 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success">
-      <CheckCircle2 size={14} /> {message}
-    </div>
-  )
-}
-
 function PasswordInput({ label, value, onChange, placeholder }) {
   const [show, setShow] = useState(false)
   return (
@@ -163,6 +155,7 @@ function SessionRow({ session, isCurrent, onRevoke }) {
 export default function Profile() {
   const { profile, loading, saving, error, updateProfile, uploadAvatar, removeAvatar } = useProfile()
   const security = useAccountSecurity()
+  const toast = useToast()
 
   const [form, setForm] = useState({
     first_name: '',
@@ -173,7 +166,6 @@ export default function Profile() {
     phone_number: '',
   })
   const [modalOpen, setModalOpen] = useState(false)
-  const [successMessage, setSuccessMessage] = useState('')
 
   useEffect(() => {
     if (!profile) return
@@ -192,16 +184,13 @@ export default function Profile() {
 
   const handleSave = async (e) => {
     e.preventDefault()
-    setSuccessMessage('')
     const result = await updateProfile(form)
     if (result.success) {
-      setSuccessMessage('Profile updated successfully.')
-      setTimeout(() => setSuccessMessage(''), 3000)
+      toast.success('Profile updated successfully.')
     }
   }
 
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
-  const [pwSuccess, setPwSuccess] = useState('')
 
   const passwordStrength = useMemo(() => {
     const v = pwForm.next
@@ -222,12 +211,10 @@ export default function Profile() {
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault()
-    setPwSuccess('')
     const result = await security.changePassword(pwForm)
     if (result.success) {
       setPwForm({ current: '', next: '', confirm: '' })
-      setPwSuccess('Password updated successfully.')
-      setTimeout(() => setPwSuccess(''), 3000)
+      toast.success('Password updated successfully.')
     }
   }
 
@@ -379,11 +366,6 @@ export default function Profile() {
           {error}
         </div>
       )}
-      {successMessage && (
-        <div className="mb-1 px-3 py-2 rounded-lg bg-status-success-bg border border-status-success-border text-xs text-status-success">
-          {successMessage}
-        </div>
-      )}
 
       <div className="bg-surface rounded-xl border border-border shadow-header p-6">
         {/* Avatar */}
@@ -454,7 +436,6 @@ export default function Profile() {
 
         <form onSubmit={handlePasswordSubmit} className="space-y-4">
           <InlineError message={security.passwordError} />
-          <InlineSuccess message={pwSuccess} />
 
           <PasswordInput
             label="Current Password"

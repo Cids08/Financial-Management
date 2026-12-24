@@ -1,6 +1,6 @@
 import CollectionPostingSettings from '../components/CollectionPostingSettings'
 import { useEffect, useRef, useState } from 'react'
-import { Building2, CheckCircle2, Coins, Hash, Mail, MapPin, Phone, Trash2, Upload } from 'lucide-react'
+import { Building2, Coins, Hash, Mail, MapPin, Phone, Trash2, Upload } from 'lucide-react'
 import Breadcrumb from '../components/Breadcrumb'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
@@ -9,6 +9,7 @@ import { usePermissions } from '../context/PermissionsContext'
 import { currencySymbol } from '../utils/formatters'
 import { compressImageToUploadable } from '../utils/fileUpload'
 import AddressSelector from '../components/AddressSelector'
+import { useToast } from '../context/ToastContext'
 
 const CURRENCIES = [
   { code: 'PHP', label: 'Peso (PHP)' },
@@ -41,15 +42,6 @@ function InlineError({ message }) {
   )
 }
 
-function InlineSuccess({ message }) {
-  if (!message) return null
-  return (
-    <div className="flex items-center gap-1.5 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success">
-      <CheckCircle2 size={14} /> {message}
-    </div>
-  )
-}
-
 export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) {
   // Company Branding + Regional/Financial Defaults are admin-only on the
   // backend  -  routes/api.php gates PUT/logo endpoints with settings.manage
@@ -62,6 +54,7 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
   // Profile page now, not here.
   const { hasPermission, loading: permissionsLoading } = usePermissions()
   const canManageBranding = hasPermission('settings.manage')
+  const toast = useToast()
 
   const {
     name, tagline, address, email, phone, tin, logoUrl,
@@ -76,8 +69,6 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
     currency: 'PHP', baseCurrency: 'PHP', exchangeRates: {},
     fiscalYear: new Date().getFullYear(), defaultTaxRate: 0, defaultPenaltyRate: 0, forecastMonths: 12,
   })
-  const [brandSaved, setBrandSaved] = useState(false)
-  const [defaultsSaved, setDefaultsSaved] = useState(false)
   // Per-section submit/error state. The context's shared `saving`/`error`
   // are used by both cards, so relying on them made BOTH buttons spin (and
   // showed errors in the wrong card) when saving just one.
@@ -138,7 +129,6 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
   // The backend now accepts partial updates (see UpdateSettingsRequest).
   const handleBrandingSubmit = async (e) => {
     e.preventDefault()
-    setBrandSaved(false)
     setBrandError('')
     setBrandSubmitting(true)
     const result = await updateBranding({
@@ -151,8 +141,7 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
     })
     setBrandSubmitting(false)
     if (result.success) {
-      setBrandSaved(true)
-      setTimeout(() => setBrandSaved(false), 2500)
+      toast.success('Branding updated.')
     } else {
       setBrandError(result.message || 'Failed to update branding.')
     }
@@ -160,7 +149,6 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
 
   const handleDefaultsSubmit = async (e) => {
     e.preventDefault()
-    setDefaultsSaved(false)
     setDefaultsError('')
     // A display currency different from the base currency is unusable
     // without a positive rate -  without one, the app falls back to
@@ -186,8 +174,7 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
     })
     setDefaultsSubmitting(false)
     if (result.success) {
-      setDefaultsSaved(true)
-      setTimeout(() => setDefaultsSaved(false), 2500)
+      toast.success('Defaults updated.')
     } else {
       setDefaultsError(result.message || 'Failed to update defaults.')
     }
@@ -219,7 +206,6 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
           </div>
 
           <form onSubmit={handleBrandingSubmit} className="space-y-4">
-            {brandSaved && <InlineSuccess message="Branding updated." />}
             <InlineError message={brandError || brandApiError} />
 
             <div className="flex items-center gap-4">
@@ -350,7 +336,6 @@ export default function Settings({ title = 'Settings', crumbs = ['Settings'] }) 
           </div>
 
           <form onSubmit={handleDefaultsSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {defaultsSaved && <div className="col-span-1 sm:col-span-2 lg:col-span-4"><InlineSuccess message="Defaults updated." /></div>}
             {defaultsError && <div className="col-span-1 sm:col-span-2 lg:col-span-4"><InlineError message={defaultsError} /></div>}
             <div>
               <label className={LABEL}>Currency</label>

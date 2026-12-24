@@ -1,4 +1,5 @@
 import { getToken, clearToken } from './authToken'
+import { emitToast } from '../context/ToastContext'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
@@ -77,6 +78,20 @@ export async function apiFetch(path, options = {}) {
       }
     } catch {
       // Body wasn't JSON or already consumed  -  fall through.
+    }
+  }
+
+  const method = (fetchOptions.method || 'GET').toUpperCase()
+  const silentToastPaths = ['/api/login', '/api/logout', '/api/broadcast-auth', '/api/echo', '/api/push-subscriptions', '/api/notifications', '/api/settings/2fa/initiate']
+  if (response.ok && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !silentToastPaths.some((p) => path.startsWith(p))) {
+    try {
+      const clone = response.clone()
+      const body = await clone.json()
+      if (body && body.success === true && typeof body.message === 'string' && body.message.trim() !== '') {
+        setTimeout(() => emitToast('success', body.message, { auto: true }), 0)
+      }
+    } catch {
+      // Non-JSON or unreadable body - leave toast feedback to the caller.
     }
   }
 

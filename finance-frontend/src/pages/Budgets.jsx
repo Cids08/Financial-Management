@@ -38,6 +38,7 @@ import { useProfile } from '../hooks/useProfile'
 import { useCompany } from '../context/CompanyContext'
 import { usePrivacy } from '../context/PrivacyContext'
 import { hasPermission } from '../utils/permissions'
+import { useToast } from '../context/ToastContext'
 
 // status is the ONLY approval-workflow field on Budget  -  see
 // status is constrained at the DB level (budgets_status_check) to:
@@ -171,6 +172,7 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
   const { departments, fetchDepartments } = useDepartments()
   const { permissions } = usePermissions()
   const { profile } = useProfile()
+  const toast = useToast()
   const isAdmin = profile?.role === 'Admin' || profile?.role === 'Super Admin' || profile?.role_slug === 'admin' || profile?.role_slug === 'super-admin'
   // Note: PermissionsContext does NOT expose a `role` field  -  the old
   // `role === 'super-admin'` fallback below was permanently false. isAdmin
@@ -225,8 +227,6 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
   const company = useCompany()
   const { fiscalYear: settingsFiscalYear } = company
   const [serverError, setServerError] = useState('')
-  // success feedback uses global toast   // drives fade-in / fade-out
-  const successTimers = useRef([])
   const [fieldErrors, setFieldErrors] = useState({})
   const [dateErrors, setDateErrors] = useState({ start_date: '', end_date: '' })
   const [amountError, setAmountError] = useState('')
@@ -674,23 +674,7 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
     closeModal()
   }
 
-  // ── Auto-dismiss success banner ────────────────────────────────────
-  // Call showSuccess(msg) anywhere instead of manually doing
-  // setSuccessMessage + setTimeout.  Shows the banner, waits 4 s, then
-  // fades it out over 500 ms and removes it from the DOM.
-  const showSuccess = (msg) => {
-    successTimers.current.forEach(clearTimeout)
-    setSuccessMessage(msg)
-    setSuccessVisible(true)
-    const t1 = setTimeout(() => setSuccessVisible(false), 4000)   // begin fade
-    const t2 = setTimeout(() => setSuccessMessage(''), 4500)      // remove DOM node
-    successTimers.current = [t1, t2]
-  }
-  const dismissSuccess = () => {
-    successTimers.current.forEach(clearTimeout)
-    setSuccessVisible(false)
-    setTimeout(() => setSuccessMessage(''), 500)
-  }
+  const showSuccess = (msg) => toast.success(msg)
 
   const handleApprove = async (budgetOrId) => {
     const b = typeof budgetOrId === 'object' ? budgetOrId : budgets.find((x) => x.budget_id === budgetOrId) || { budget_id: budgetOrId }
@@ -725,7 +709,6 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
     setActionBusyId(null)
     if (result.success) {
       const budgetLabel = rejectTarget.budget_name ? `Budget "${rejectTarget.budget_name}" (${rejectTarget.budget_code})` : 'Budget'
-      toast.success(`${budgetLabel} has been rejected.`)
       showSuccess(`${budgetLabel} has been rejected.`)
       fetchStats()
       setDetailRecord((prev) => (prev && prev.budget_id === id ? result.data : prev))
@@ -742,8 +725,6 @@ export default function Budgets({ title = 'Budgets', crumbs = ['Financial Transa
     setActionBusyId(null)
     if (result.success) {
       const budgetLabel = b.budget_name ? `Budget "${b.budget_name}" (${b.budget_code})` : 'Budget'
-      setSuccessMessage(`${budgetLabel} ${b.deleted_at ? 'restored' : 'archived'} successfully.`)
-      setTimeout(() => setSuccessMessage(''), 5000)
       showSuccess(`${budgetLabel} ${b.deleted_at ? 'restored' : 'archived'} successfully.`)
       fetchStats()
       load()
